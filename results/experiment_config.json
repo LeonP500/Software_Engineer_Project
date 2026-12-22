@@ -1,0 +1,54 @@
+{
+  "llm_backend": "gemini",
+  "gemini_model": "gemini-3.5-flash-lite",
+  "num_stochastic_runs": 10,
+  "leg_iterations": 5,
+  "random_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109
+  ],
+  "dataset": {
+    "source": "Israel Population & Immigration Authority (data.gov.il) + GeoNames",
+    "localities_count": 1082,
+    "districts": [
+      "Center",
+      "Haifa",
+      "Jerusalem",
+      "Judea & Samaria",
+      "North",
+      "South",
+      "Tel Aviv"
+    ],
+    "total_population": 10414315,
+    "advice_count": 10
+  },
+  "variables_tested": {
+    "alpha": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "budget": [
+      10,
+      15,
+      20
+    ],
+    "coverage_radius_km": [
+      8.0,
+      15.0,
+      25.0
+    ]
+  },
+  "all_constraints_validated": true,
+  "failed_validations_count": 0
+}
