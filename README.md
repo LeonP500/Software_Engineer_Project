@@ -1,121 +1,141 @@
-# LEG-Israel: LLM-Enhanced Guided Greedy Emergency Facility Location
+# LEG-Israel: Placing Emergency Medical Stations with Optimization and Expert Advice
 
-**Course:** Software Engineering (7030910), Semester A, 2026–2027  
-**Reference Paper:** Y. Trabelsi, G. Xiong, F. Getnet, S. Verguet, and M. Tambe, *"Health Facility Location in Ethiopia: Leveraging LLMs to Integrate Expert Knowledge into Algorithmic Planning"*, AAMAS 2026 (`AIFQ1928`).  
-**Team Members:** Leon Pasternak (314789348), Adham Hamoudy (214225187)
+**Team:** Leon Pasternak and Adham Hamoudy
 
----
+**Course:** Software Engineering, Semester A, 2026–2027
 
-## Current development status — start here
+**Paper:** Y. Trabelsi, G. Xiong, F. Getnet, S. Verguet and M. Tambe, "Health Facility Location in Ethiopia: Leveraging LLMs to Integrate Expert Knowledge into Algorithmic Planning", AAMAS 2026. https://doi.org/10.65109/AIFQ1928
 
-- [PROJECT_STATUS.md](PROJECT_STATUS.md): shared handoff for Leon and Adham, completed fixes, reasons, evidence, blockers and remaining work.
-- [Correction plan](docs/quality-audit/CORRECTION_PLAN.md) and [requirements matrix](docs/quality-audit/REQUIREMENTS_MATRIX.md): acceptance criteria and current requirement dispositions.
-- [AGENTS.md](AGENTS.md): mandatory verification and documentation workflow for every task.
-- [CLAUDE.md](CLAUDE.md): Claude Code handoff, importing the same shared rules; no separate scientific plan.
+## What the project does
 
-The corrected implementation has passed offline preflight, including the [S5B live protocol](docs/quality-audit/S5B_PROTOCOL.md); the final experiment results and course submission are **not ready**. Historical outputs are not final evidence. Budget is $0; no external requests without verified free access and explicit authorization.
+The program chooses where to place a fixed number of emergency medical stations in Israel, as if no stations existed. It uses 1,219 localities with 10,963,973 registered residents. It has two goals: to cover as many residents as possible, and to follow ten advice sentences written in plain language.
 
----
+We adapted LEG, the method from the paper. A language model reads the advice and suggests how many stations each district should get. An algorithm then chooses the exact places. We compare five methods:
 
-## 1. Project Overview
+| Method | What it does |
+|---|---|
+| Exact-ILP | Finds the best possible coverage with a solver |
+| Greedy | Adds the best station one at a time |
+| Equity-ILP | Gives more weight to older residents and to the North and South |
+| LEG-Verbal | LEG with written feedback |
+| LEG-Quantitative | LEG with numeric feedback |
 
-This project adapts LEG to hypothetical greenfield emergency facility placement in Israel. Corrected experiments use the [frozen S1 benchmark](docs/quality-audit/S1_FROZEN.md) with **1,219 localities and 10,963,973 registered population weight**. The statistical locality definition is from 2024. The demographic reference date remains uncertain. Historical runs used 1,082 localities and a different feasible set for Equity-ILP.
+The plans are a study, not a recommendation for real stations. Distances are straight lines, and the advice is a scenario written for this project.
 
-The corrected comparison uses five methods on the same feasible set.
-1. **Exact-ILP (`HiGHS MILP`)** — computes the exact Maximum Coverage optimum $\text{OPT}_b$.
-2. **Greedy** — classical Nemhauser et al. (1978) monotone submodular $(1-1/e)$-approximation.
-3. **Equity-ILP** — weighted coverage with total elderly weight 3× and a 2× multiplier in North and South. A mandatory district minimum is a separate optional policy.
-4. **LEG-Verbal** — Algorithm 1 & Algorithm 2 (`GuidedGreedy`) with iterative natural-language verbal reflection and prompt optimization.
-5. **LEG-Quantitative** — ablation variant using numeric feedback only (Section 5.2 of the paper).
+## Requirements
 
----
+- **Linux, or Windows with WSL.** The experiment program does not run directly on Windows.
+- **Python 3.12.** We used Python 3.12.3 on Ubuntu 24.04 under WSL.
+- **Exact package versions** are in `requirements.txt`. The main ones are NumPy 2.5.5, SciPy 1.18.1 (with the HiGHS solver), pandas 3.1.2, Matplotlib 3.11.2, Folium 1.0.0, google-genai 3.12.0 and pytest 9.2.0.
 
-## 2. Project Structure
+## Installation
 
-```text
-├── data/
-│   ├── raw/                             # Raw cached JSON/ZIP downloads from data.gov.il & GeoNames
-│   ├── frozen/s1-2024-v1/               # Corrected input, manifest and population ledger
-│   ├── israel_localities.csv            # Historical replay input only
-│   ├── advice/expert_advice_v2.json     # Advice for corrected runs. Only the A7 text differs
-│   └── expert_advice.json               # Original 10 advice sentences + scoring rules, kept for replay
-├── src/
-│   ├── models.py                        # Core data classes (Locality, AdviceItem, ProblemInstance, AllocationResult)
-│   ├── data_loader.py                   # CSV/JSON loader + Haversine distance & coverage set builder
-│   ├── evaluator.py                     # Coverage f(S), Alignment g_eval(S), Equity Gini, Theorem 4.1 bound
-│   ├── validator.py                     # Hard constraint & theoretical guarantee verification
-│   ├── experiments.py                   # 3-variable benchmark harness (10 stochastic replicate IDs, CSV/JSON export)
-│   ├── figure_data.py                   # Selected runs, statistics and labels shown in the figures
-│   ├── visualization.py                 # Drawing only: figures (PNG) + interactive Folium map (HTML)
-│   └── solvers/
-│       ├── greedy.py                    # Classic Greedy & GuidedGreedy (Algorithm 2)
-│       ├── ilp.py                       # Exact Maximum Coverage ILP & Equity-Weighted ILP (SciPy HiGHS)
-│       ├── llm_client.py                # Google Gemini API client (google-genai) + seeded offline simulator
-│       └── leg.py                       # Full LEG iterative loop (Algorithm 1: Verbal & Quantitative modes)
-├── scripts/
-│   ├── download_israel_data.py          # Reproducible real-data downloader (data.gov.il + GeoNames)
-│   ├── run_toy_example.py               # Small hand-verified example (expected output & assertions)
-│   ├── run_experiments.py               # Full benchmark runner + figure & interactive map generator
-│   ├── generate_architecture_diagram.py # Generates docs/component_diagram.png
-│   └── build_report_pdf.py              # Builds the consolidated English PDF report (<=10 pages)
-├── tests/                               # Pytest suite (toy checks, Table 1 reproduction, constraints, edge cases)
-├── results/                             # Preserved historical artifacts
-├── runs/                                # Local S4 run directories, excluded from Git
-├── docs/                                # Component diagram, English PDF report, and presentation outline
-├── requirements.txt                     # Exact pinned Python dependencies
-└── .env.example                         # Gemini API key configuration template
-```
-
----
-
-## 3. Environment & Installation
-
-- **Verified environment:** Python 3.12.3 on WSL Ubuntu 24.04 with the pinned dependencies. The corrected run store uses POSIX `fcntl` locking; native Windows execution of the full corrected protocol has not been verified. Use WSL/Linux for reproduction.
-- **Key dependencies:** `numpy`, `scipy`, `pandas`, `matplotlib`, `folium`, `requests`, `pytest`, `google-genai`, `python-dotenv`, `fpdf2` (exact versions in `requirements.txt`).
+Run all commands from the project folder.
 
 ```bash
-# 1. Create and activate virtual environment
 python3.12 -m venv .venv
 source .venv/bin/activate
-
-# 2. Install pinned dependencies
 python -m pip install -r requirements.txt
-python -m pip check
-
-# Offline use needs no credentials.
 ```
 
----
+No key is needed for anything except the live experiments.
 
-## 4. Commands to Run & Reproduce
+## Small example
 
-### A. Inputs
-
-Corrected runs verify `data/frozen/s1-2024-v1/localities.csv` and its 1,219-site coverage graph. The older `data/israel_localities.csv` and `results/` are historical evidence. Keep both unchanged.
-
-### B. Run Small Hand-Verified Toy Example
 ```bash
-PYTHON_DOTENV_DISABLED=1 python scripts/run_toy_example.py
+python scripts/run_toy_example.py
 ```
-The [constructed Table 1 instance](docs/quality-audit/S2_ALGORITHMS.md) yields gains **10, 4, 3** and cumulative coverage **10, 14, 17**. The separate four-cell example checks Exact-ILP and Greedy (170), three GuidedGreedy cases (110, 170, 110) and simulated LEG-Verbal (110). The command exits unsuccessfully on a failed check.
 
-### C. Run Automated Validation & Edge-Case Tests
+It takes a few seconds and prints two small examples with results that can be checked by hand. The first follows Table 1 of the paper. The output should include these lines, and nothing is saved:
+
+```text
+Table 1 (constructed disjoint instance) -> gains=[10.0, 4.0, 3.0], cumulative=[10.0, 14.0, 17.0]
+ALL HAND-VERIFIED TOY CHECKS PASSED SUCCESSFULLY!
+```
+
+## Tests
+
 ```bash
-PYTHON_DOTENV_DISABLED=1 python -m pytest -v
-```
-The offline suite checks geographic reconstruction, hand-calculated examples, small-set enumeration for Theorem 4.1, scripted LEG prompts and feedback, advice scores, constraints and edge cases.
-
-### D. Isolated offline execution
-
-With the virtual environment active, run these from the project root.
-
-```sh
-python scripts/run_experiments.py
-python scripts/run_experiments.py --mode simulation --dry-run
-python scripts/run_experiments.py --mode scripted --profile rehearsal --runs 2 --iterations 1 --workers 2
-python scripts/run_experiments.py --mode replay --source runs/scripted/RUN_ID
+python -m pytest -q
 ```
 
-The default reconciles the archived final metrics without verifying historical provider activity or optimality. Replace `RUN_ID` with the printed directory name. Corrected runs create separate directories under `runs/`. For resume, repeat the original mode and options with `--source` pointing to that run. Replay never creates a provider client. The offline simulator and scripted fixtures produce distinct evidence labels. The historical report and slide templates contain fixed live claims and reject incompatible evidence.
+Expected result: `223 passed`, in about one minute. The tests use no internet and no key.
 
-Live use is currently on hold. It requires verified free-tier access within the $0 ceiling, explicit authorization for the model and dispatch allowance, and a privately configured environment credential. No credential is needed for offline work. See [S4 reproducibility](docs/quality-audit/S4_REPRODUCIBILITY.md) for the execution contract. The [S5B protocol](docs/quality-audit/S5B_PROTOCOL.md) replaces its rules for live retries, failures, saved reply text and interrupted runs.
+## Replay the saved experiments offline
+
+**[AFTER RUN]** Replace `RUN_ID` with the folder name of the final run.
+
+```bash
+python scripts/run_experiments.py --mode replay --source runs/live/RUN_ID
+```
+
+The replay sends no requests. It reads the saved model replies, checks every plan again, and writes new tables, figures and a map to a new folder in `runs/replay/`. The command prints the folder name.
+
+Replay is strict: the code, data, Python and package versions, and operating system must be the same as in the original run. On another computer it can stop with `Mismatched run identity`. The saved results can still be read there, and this command draws the figures again from the saved numbers:
+
+```bash
+python -c "import json, pathlib; from src.visualization import draw_all; p = pathlib.Path('redrawn'); p.mkdir(); draw_all(json.load(open('final/results/figure_data.json')), p)"
+```
+
+## Try the whole program without a key
+
+This short run uses fixed replies instead of a language model. It tests the program and is not an experiment result.
+
+```bash
+python scripts/run_experiments.py --mode scripted --profile rehearsal --runs 2 --iterations 1
+```
+
+It prints `Offline rehearsal only. No publication figures.` and saves its tables in `runs/scripted/`.
+
+## Run the experiments live
+
+A live run needs a Gemini API key with access to `gemini-3.5-flash-lite`. The full run needs 850 requests, plus retries. With the limit of 450 requests a day, it takes at least two days. Check the price and the limits of your account first.
+
+Type the key into the terminal. Do not save it in a file.
+
+```bash
+read -rs GEMINI_API_KEY && export GEMINI_API_KEY
+```
+
+First, check the settings. With `--dry-run`, nothing is sent and no key is needed.
+
+```bash
+python scripts/run_experiments.py --mode live --profile full --dry-run \
+  --model gemini-3.5-flash-lite --authorization-id MY_RUN_1 --dispatch-limit 1300 \
+  --daily-limit 450 --failure-limit 10 --timeout-ms 60000 --max-output-tokens 4096
+```
+
+To start the run, use the same command with `--authorize-live` instead of `--dry-run`. Choose a new `--authorization-id` for every new run. To continue on the next day, repeat the command and add `--source runs/live/RUN_ID`. The random seeds are fixed in the code and saved with the results. New model replies can still differ from ours.
+
+## Output
+
+| Place | Content |
+|---|---|
+| `final/report.pdf`, `final/presentation.pptx` | Report and slides **[AFTER RUN]** |
+| `final/results/` | Tables, settings, four figures and an interactive map of the final run **[AFTER RUN]** |
+| `runs/live/RUN_ID/` | Evidence of the final run: every request, model reply, seed and plan **[AFTER RUN]** |
+| `runs/` | Every new run gets its own folder here |
+
+The `final/` files and the run evidence are included in the submission ZIP. In a result folder, `experiment_runs_raw.csv` has one row per run, `experiment_summary.csv` has means and standard deviations, `experiment_iterations.csv` has the LEG steps, and `experiment_config.json` has the settings.
+
+**Old files.** `results/`, `data/israel_localities.csv` and `data/expert_advice.json` belong to an earlier experiment on an older dataset. So do `scripts/build_report_pdf.py` and `scripts/build_presentation_he.py`. They are kept because tests use them. They are not results of this project.
+
+## Project structure
+
+![Components](docs/component_diagram.png)
+
+| Folder | Content |
+|---|---|
+| `src/` | Data loader, solvers, language-model client, evaluator, validator, experiment runner and figures |
+| `scripts/` | Commands for the example, the experiments, the data and the ZIP |
+| `tests/` | Automatic tests |
+| `data/frozen/s1-2024-v1/` | The dataset, with its sources in `source_manifest.json` |
+| `data/advice/expert_advice_v2.json` | The ten advice sentences and their scoring rules |
+| `data/raw/`, `data/staging/` | Source files and steps used to build the dataset |
+| `docs/quality-audit/` | Notes on the data ([S1_FROZEN.md](docs/quality-audit/S1_FROZEN.md)) and the algorithms ([S2_ALGORITHMS.md](docs/quality-audit/S2_ALGORITHMS.md)) |
+
+**Data sources:** the population and age register of the Population and Immigration Authority (data.gov.il), and the 2024 locality files of the Central Bureau of Statistics. The date of the population data is unknown, and it is not an official population estimate.
+
+## Development status
+
+See [PROJECT_STATUS.md](https://github.com/LeonP500/Software_Engineer_Project/blob/work/adham-quality-audit/PROJECT_STATUS.md) in the project repository. `python scripts/build_submission_zip.py --check` lists what is still missing for the submission.

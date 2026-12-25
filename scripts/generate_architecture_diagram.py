@@ -1,135 +1,87 @@
-"""Generate a clean software component architecture diagram for the report & slides."""
+"""Draw docs/component_diagram.png, the component diagram of the report (section 2.5).
+
+The figure is 3.4 inches wide, about half an A4 page, so font sizes here are the printed sizes.
+"""
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.patches as patches
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_PATH = ROOT / "docs" / "component_diagram.png"
 
+WIDTH, HEIGHT = 3.4, 4.62  # Inches. One data unit is one inch.
+INK, GREY = "#0F172A", "#334155"
+TITLE, BODY = 8.5, 7.0  # Points at half a page wide.
+LEFT, MAIN = 0.05, 2.0  # Left edge and width of the main column.
+SMALL, SOLVERS, GAP = 0.42, 0.98, 0.17
 
-def main() -> None:
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    fig, ax = plt.subplots(figsize=(11.5, 5.1), dpi=170)
-    ax.set_xlim(0, 11.5)
-    ax.set_ylim(0, 5.1)
+
+def box(ax, x, y, w, h, title, body, fill, edge):
+    """Rounded box with its lower left corner at (x, y). Text starts at the top."""
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.06",
+                                facecolor=fill, edgecolor=edge, linewidth=1.1))
+    ax.text(x + w/2, y + h - 0.06, title, ha="center", va="top", fontsize=TITLE,
+            fontweight="bold", color=INK, linespacing=1.1)
+    below = 0.21 + 0.13*title.count("\n")
+    ax.text(x + w/2, y + h - below, body, ha="center", va="top", fontsize=BODY, color=GREY,
+            linespacing=1.25)
+
+
+def arrow(ax, start, end, style="-|>"):
+    ax.annotate("", xy=end, xytext=start, arrowprops=dict(
+        arrowstyle=style, color=INK, lw=1.2, mutation_scale=9, shrinkA=0, shrinkB=0))
+
+
+def draw():
+    fig = plt.figure(figsize=(WIDTH, HEIGHT), dpi=400, facecolor="white")
+    ax = fig.add_axes((0, 0, 1, 1))
+    ax.set_xlim(0, WIDTH)
+    ax.set_ylim(0, HEIGHT)
     ax.axis("off")
 
-    def box(x: float, y: float, w: float, h: float, title: str, body: str, fc: str, ec: str) -> None:
-        rect = patches.FancyBboxPatch(
-            (x, y),
-            w,
-            h,
-            boxstyle="round,pad=0.06,rounding_size=0.12",
-            facecolor=fc,
-            edgecolor=ec,
-            linewidth=1.5,
-        )
-        ax.add_patch(rect)
-        ax.text(x + w / 2, y + h - 0.20, title, ha="center", va="top", fontsize=9.2, fontweight="bold", color="#0F172A")
-        ax.text(x + w / 2, y + h - 0.50, body, ha="center", va="top", fontsize=7.6, color="#334155", linespacing=1.35)
+    steps = [
+        ("Data loader", "data_loader.py", "#EFF6FF", "#2563EB"),
+        ("Solvers", "greedy.py: Greedy, GuidedGreedy\nilp.py: Exact-ILP, Equity-ILP", "#ECFDF5", "#059669"),
+        ("Evaluator", "evaluator.py", "#FEF3C7", "#B45309"),
+        ("Validator", "validator.py", "#FEF3C7", "#B45309"),
+        ("Experiment runner", "experiments.py, run_store.py", "#F5F3FF", "#7C3AED"),
+        ("Result files", "CSV and JSON", "#F8FAFC", "#475569"),
+        ("Figures and map", "figure_data.py, visualization.py", "#F8FAFC", "#475569"),
+    ]
+    middle, top = LEFT + MAIN/2, HEIGHT - 0.05
+    for i, (title, body, fill, edge) in enumerate(steps):
+        height = SOLVERS if title == "Solvers" else SMALL
+        if i:
+            arrow(ax, (middle, top), (middle, top - GAP))
+            top -= GAP
+        box(ax, LEFT, top - height, MAIN, height, title, body, fill, edge)
+        if title == "Solvers":
+            # LEG is the only solver that talks to the language model.
+            leg = (LEFT + 0.75, top - height + 0.07, MAIN - 0.85, 0.38)
+            box(ax, *leg, "LEG", "leg.py", "#FFFFFF", edge)
+            level, client = leg[1] + leg[3]/2, LEFT + MAIN + 0.3
+            box(ax, client, level - 0.27, WIDTH - client - 0.05, 0.54, "Language-\nmodel client",
+                "llm_client.py", "#FFF1F2", "#E11D48")
+            arrow(ax, (leg[0] + leg[2], level), (client, level), "<|-|>")
+        top -= height
+    return fig
 
-    def arrow(x1: float, y1: float, x2: float, y2: float, label: str = "") -> None:
-        ax.annotate(
-            "",
-            xy=(x2, y2),
-            xytext=(x1, y1),
-            arrowprops=dict(arrowstyle="-|>", color="#475569", lw=1.4),
-        )
-        if label:
-            ax.text((x1 + x2) / 2, y1 + 0.14, label, ha="center", va="bottom", fontsize=7.2, color="#334155", fontweight="bold")
 
-    ax.text(
-        5.75,
-        4.85,
-        "LEG-Israel Software Component Architecture (Modular Pipeline)",
-        ha="center",
-        va="center",
-        fontsize=12,
-        fontweight="bold",
-        color="#0F172A",
-    )
-
-    # Row 1: 4 well-spaced boxes (y=2.65..4.45)
-    box(
-        0.15, 2.65, 2.25, 1.80,
-        "1. Data Ingestion",
-        "download_israel_data.py\ndata_loader.py\n- data.gov.il (1,082 cities)\n- GeoNames lat/lon\n- Haversine coverage\n- expert_advice.json",
-        "#EFF6FF", "#2563EB",
-    )
-
-    box(
-        3.15, 2.65, 2.55, 1.80,
-        "2. Allocation Solvers",
-        "solvers/greedy.py (Alg. 2)\nsolvers/ilp.py (Exact & Equity)\nsolvers/leg.py (LEG Alg. 1)\nsolvers/llm_client.py\n(Gemini API & Simulator)",
-        "#ECFDF5", "#059669",
-    )
-
-    box(
-        6.45, 2.65, 2.15, 1.80,
-        "3. Evaluator & Validator",
-        "evaluator.py\n- Coverage f(S)\n- Alignment g_eval(S)\n- Equity Gini\nvalidator.py\n- Constraints & Thm. 4.1",
-        "#FEF3C7", "#D97706",
-    )
-
-    box(
-        9.35, 2.65, 2.00, 1.80,
-        "4. Analysis & UI",
-        "experiments.py\nvisualization.py\n- Raw CSV/JSON logs\n- Matplotlib figures\n- Interactive Folium\n  Israel HTML map",
-        "#F5F3FF", "#7C3AED",
-    )
-
-    # Horizontal arrows in clean 0.75-wide gaps
-    arrow(2.48, 3.55, 3.07, 3.55, "Instance")
-    arrow(5.78, 3.55, 6.37, 3.55, "S, h(S)")
-    arrow(8.68, 3.55, 9.27, 3.55, "Metrics")
-
-    # Feedback loop cleanly placed in the middle corridor (y=1.95..2.55)
-    ax.annotate(
-        "",
-        xy=(4.42, 2.58),
-        xytext=(7.52, 2.58),
-        arrowprops=dict(arrowstyle="-|>", color="#D97706", lw=1.4, connectionstyle="arc3,rad=0.18"),
-    )
-    ax.text(
-        5.97,
-        2.02,
-        "Iterative Δf, Δh & Verbal Reflection Loop (LEG Algorithm 1)",
-        ha="center",
-        va="center",
-        fontsize=7.8,
-        color="#92400E",
-        fontweight="bold",
-    )
-
-    # Bottom row (y=0.20..1.55) - plenty of clearance below the feedback loop!
-    box(
-        0.15, 0.20, 5.40, 1.38,
-        "5. Verification & Edge-Case Suite (tests/ & run_toy_example.py)",
-        "- Hand-verified 2-district / 4-cell toy example & Paper Table 1 exact reproduction\n"
-        "- Automated constraint & Theorem 4.1 checks on real Israel dataset (10 pytest tests)\n"
-        "- Edge cases: empty input, b=0, b>|V|, contradictory advice, LLM repair clamping",
-        "#FEF2F2", "#DC2626",
-    )
-
-    box(
-        5.95, 0.20, 5.40, 1.38,
-        "6. Reproducibility & Reporting (scripts/ & docs/)",
-        "- Single-command benchmark runner (--llm gemini | simulated, fixed seeds)\n"
-        "- Automatic English PDF report builder (<=10 pages across 4 required sections)\n"
-        "- Stored raw CSV runs, seeds, parameters, and class presentation visuals",
-        "#F8FAFC", "#475569",
-    )
-
-    plt.tight_layout()
-    fig.savefig(OUT_PATH, bbox_inches="tight")
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--output", type=Path, default=OUT_PATH)
+    path = parser.parse_args().output
+    fig = draw()
+    fig.savefig(path)
     plt.close(fig)
-    print(f"Saved component diagram to {OUT_PATH}")
+    print(f"Saved component diagram to {path}")
 
 
 if __name__ == "__main__":
