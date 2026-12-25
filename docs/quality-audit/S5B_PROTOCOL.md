@@ -1,6 +1,6 @@
 # S5B · Corrected live protocol, offline implementation
 
-**The pilot ran on 25 December 2026 and passed. The final run remains on HOLD** until Adham authorizes it separately. This document authorizes no request. Section 7 records the pilot. The provider results in section 4 come from a fake network layer and are not live evidence.
+**The pilot ran on 25 December 2026 and passed. Adham authorized the final run the same day.** Section 7 records the pilot. Section 8 records the authorization and one approved protocol change. The provider results in section 4 come from a fake network layer and are not live evidence.
 
 ## 1. Approval
 
@@ -120,7 +120,7 @@ This is the plan written before the pilot. It asked for the code review first. A
 | Quantitative | α = 0, 15 sites, 15 km | 92001 | 5 |
 | Verbal | α = 0.5, 20 sites, 15 km | 93001 | 10 |
 
-At most 100 dispatches, on a different quota day from the final run. The key must already be in the environment. The program does not read `.env`.
+At most 100 dispatches, on a different quota day from the final run ([changed later](#8-final-run-authorization--25-december-2026)). The key must already be in the environment. The program does not read `.env`.
 
 ~~~sh
 python scripts/run_experiments.py --mode live --profile pilot --authorize-live \
@@ -151,4 +151,31 @@ The final run uses `--profile full --dispatch-limit 1300` and its own authorizat
 
 The human code review had **not** been done when the pilot ran. See the [review record](S5B_DECISIONS.md#5-pre-pilot-code-review-gate).
 
-**Final run.** It needs Adham's separate authorization, which has not been given. It must start on a later quota day than the pilot. The quota day changes at midnight Pacific time, which is 10:00 in Israel in winter. Retries use the daily cap of 450. Two days allow about 900 requests, and 850 are needed before retries and replacements, so a third day may be needed.
+## 8. Final run authorization · 25 December 2026
+
+**Adham authorized the final run on 25 December 2026, to start the same evening.** This was recorded before the run started. The authorization covers this run only. Under the existing protocol, the run resumes on later days with the same ID.
+
+| Item | Authorized value |
+|---|---|
+| Code | The current code. `src/`, `scripts/`, `tests/` and `data/` are identical to the pilot commit `5e4857a`. |
+| Authorization ID | `final-2026-12-25` |
+| Dispatch limit | 1,300 |
+| Daily limit | 450 |
+| Failure limit | 10 |
+
+**One approved protocol change: the final run may start on the same quota day as the pilot.** Section 6 required a different day.
+
+- **Reason:** the pilot used 28 of the 500 daily requests, and the run's own cap is 450. The expected total for the day is about 475.
+- **Worst case:** the run could reach 500 requests if its last repetition needed every retry. With the pilot that is 528, above the provider's limit.
+- **If the provider's daily limit is reached:** the daily 429 rule in section 2 applies. That repetition is recorded as a technical failure, and the run stops until midnight Pacific time.
+- **Unchanged:** code, settings, seeds, schedule and data. Pilot scores were not used in this decision.
+
+The program counts only its own requests, so the pilot's 28 are not part of its daily count. The quota day changes at midnight Pacific time, which is 10:00 in Israel in winter. Two quota days allow about 900 requests, and 850 are needed before retries and replacements, so a third day may be needed.
+
+The human code review is still **NOT DONE** and follows the final run. The AI Studio request count for the pilot is still **OPEN**.
+
+~~~sh
+python scripts/run_experiments.py --mode live --profile full --authorize-live \
+  --model gemini-3.5-flash-lite --authorization-id final-2026-12-25 --dispatch-limit 1300 \
+  --daily-limit 450 --failure-limit 10 --timeout-ms 60000 --max-output-tokens 4096
+~~~
