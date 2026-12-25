@@ -1,6 +1,6 @@
 # S5B · Handoff verification and open decisions
 
-**Live execution remains on HOLD.** This record authorizes nothing. It reports an independent offline check of commit `901c085` and tracks the decisions needed before any provider request.
+**The pilot ran on 25 December 2026 and passed. The final run remains on HOLD.** This record authorizes nothing. It reports an independent offline check of commit `901c085` and tracks the decisions needed before any provider request.
 
 **Update, 25 December 2026.** Adham approved a combined change that settles most items below. Leon supplied the advice and threshold facts in section 3. **Leon has not separately reviewed the changes.** Adham's approval replaces the earlier rule that both students approve before coding. The current protocol and its verification are in [S5B_PROTOCOL.md](S5B_PROTOCOL.md). Sections 4a, 4b, 4d and 4e keep the earlier analysis. Where they describe current behavior, they mean commit `901c085`.
 
@@ -36,12 +36,12 @@ Record the answer, who gave it and the date. Never enter a key, account identifi
 
 | # | Decision | Known facts | Answer |
 |---|---|---|---|
-| 1 | Exact model identifier | Leon recalls a free Gemini 3.5 Flash model. Historical metadata names `gemini-3.5-flash-lite`. Neither is verified as available. | `gemini-3.5-flash-lite` (Adham, 25 Dec 2026). The model that answers on the account is UNVERIFIED until the pilot. |
+| 1 | Exact model identifier | Leon recalls a free Gemini 3.5 Flash model. Historical metadata names `gemini-3.5-flash-lite`. Neither is verified as available. | `gemini-3.5-flash-lite` (Adham, 25 Dec 2026). All 25 valid pilot replies named this model. |
 | 2 | Free-tier eligibility, request and token limits, data-use terms | Budget is $0. Check privately in the provider account and record the date checked. | The pilot and final run use a new AI Studio project of Adham's. Checked by Adham on 25 Dec 2026: free tier, no billing attached, 0 requests used, 15 RPM, 250K TPM, 500 RPD. Google states that free-tier content is [used to improve its products](https://aistudio.google.com/docs/pricing). Prompts contain public aggregate data and the advice text only. |
 | 3 | Total dispatch attempts, authorization ID and pacing | The plan has 850 nominal requests. Every retry consumes another attempt. A clean interruption can resume under the same authorization, so a daily quota may spread the run over several days. | 1,300 dispatches in total, at least 5 s apart (Adham, 25 Dec 2026). The authorization ID is set with each separate authorization. |
 | 4 | Operational settings | S5A proposes one worker, temperature 0.7, 60,000 ms timeout, 1,024 maximum output tokens, up to six attempts on explicit rate limits and a pause after three failed repetitions. | One worker, no temperature, thinking level minimal, 4,096 output tokens, at most six attempts, pause at 10 failures (Adham, 25 Dec 2026). The 60,000 ms timeout is kept. |
 | 5 | Pause review and incomplete evidence | Decide who reviews pauses and what happens if ten successes cannot be documented. The no-redraw policy needs confirmation. See [section 4e](#4e-provider-failures-and-replacements), which proposes a change to it. | Up to three replacements per configuration. Figures need 10 valid runs in every configuration and disclose all failures (Adham, 25 Dec 2026). A provider stop for review needs a logged acknowledgement. |
-| 6 | Pilot scope | Must be small, separately identified and excluded from final observations. Its purpose is to check schema validity, token use and failure behavior. | Proposed in [S5B_PROTOCOL.md](S5B_PROTOCOL.md), section 6. The pilot itself is NOT authorized. |
+| 6 | Pilot scope | Must be small, separately identified and excluded from final observations. Its purpose is to check schema validity, token use and failure behavior. | Planned in [S5B_PROTOCOL.md](S5B_PROTOCOL.md), section 6. Adham authorized and ran it on 25 Dec 2026 at commit `5e4857a`: PASS, see section 7 there. The comparison with the AI Studio request count is OPEN. |
 | 7 | Advice provenance | See section 3. | Drafted with Antigravity/Gemini, as reported by Leon. See section 3. |
 | 8 | Random seeds | See section 4a. Proposal: send and record a distinct seed per repetition. | Approved (Adham, 25 Dec 2026). Implemented. |
 | 9 | Verbal feedback text | See section 4b. Proposal: save the text in the local run evidence. | Approved (Adham, 25 Dec 2026). Implemented. |
@@ -76,7 +76,7 @@ Items 8, 9, 11 and 13 changed the implementation and protocol. Adham approved th
 - The pinned `google-genai` 3.12.0 has an optional `seed` setting. The SDK describes it as a best effort to repeat a response, not a guarantee.
 - The live client does not send a seed, and live tasks record none.
 - **Proposal:** send a distinct, preassigned seed for each repetition, use it for every request in that repetition and record it with the results.
-- Support by the chosen model is **UNVERIFIED**. The pilot should check that the setting is accepted.
+- The pilot confirmed that the setting is accepted. It cannot show that the model uses the seed.
 - Seeds alone do not prove that repetitions are independent.
 - Storing seeds in the task records changes the frozen schedule digest, which then needs approval again.
 
@@ -158,7 +158,13 @@ All three change the frozen protocol. [S5B_PROTOCOL.md](S5B_PROTOCOL.md) fixes t
 
 ## 5. Pre-pilot code review gate
 
-**Status: OPEN. NOT DONE.** Before the pilot, review these parts line by line:
+**Status: OPEN. NOT DONE.**
+
+- **The pilot ran before this review.** The rule was to finish the review first. Adham moved it to after the final run on 25 December 2026.
+- The AI review below is separate and does not replace it.
+- If the later review leads to a change in hashed code, the final run can no longer be resumed or replayed with the changed code. A serious finding could require a new run.
+
+Adham still has to review these parts line by line:
 
 | Code | Main questions | Reviewer, date, commit and result |
 |---|---|---|
@@ -168,7 +174,7 @@ All three change the frozen protocol. [S5B_PROTOCOL.md](S5B_PROTOCOL.md) fixes t
 | [`src/experiments.py`](../../src/experiments.py), live path | Authorization, order, stop, failure handling and export | OPEN |
 | [`src/solvers/llm_client.py`](../../src/solvers/llm_client.py), live path | Credential handling, request settings, retries, parsing and stored evidence | OPEN |
 
-Do the review after any approved changes, on the exact commit intended for the pilot. `src/experiment_protocol.py` also changed for S5B and is part of this review. A later change to reviewed code reopens this gate. Passing tests do not replace the review. The section 1 verification did not include it.
+Do the review on the exact commit used for the final run. The pilot used `5e4857a`. `src/experiment_protocol.py` also changed for S5B and is part of this review. A later change to reviewed code reopens this gate. Passing tests do not replace the review. The section 1 verification did not include it.
 
 **AI review, recorded separately.** It does not close any row above. The human review stays **OPEN**.
 
@@ -182,11 +188,11 @@ Do the review after any approved changes, on the exact commit intended for the p
 
 ## 6. Gate
 
-The pilot requires all of the following:
+The pilot was meant to require all of the following. Status on 25 December 2026:
 
-1. Recorded answers to items 1–11 and 13. **Done**, except that the answering model is verified only by the pilot.
+1. Recorded answers to items 1–11 and 13. **Done.** The pilot confirmed the answering model.
 2. Approval of the implementation change, with tests and preflight repeated. **Done by Adham's approval.** Leon has not separately reviewed it.
-3. The completed code review in section 5, with its findings resolved.
-4. A separate explicit authorization.
+3. The completed code review in section 5, with its findings resolved. **NOT DONE.** Adham ran the pilot without it and moved the review to after the final run.
+4. A separate explicit authorization. **Given by Adham** for the pilot only.
 
-The final run needs its own authorization after the pilot is reviewed. Item 12 is independent of the experiments and should be settled promptly.
+The chat supervisor reviewed the pilot from the output: **PASS**. The final run still needs Adham's separate authorization. It may need a third day, because retries use the daily cap. Item 12 is independent of the experiments and should be settled promptly.

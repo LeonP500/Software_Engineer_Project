@@ -1,10 +1,10 @@
 # S5B · Corrected live protocol, offline implementation
 
-**Live execution remains on HOLD.** This stage changes code, tests, the A7 advice text and documentation. It authorizes no request. All provider results below come from a fake network layer and are not live evidence.
+**The pilot ran on 25 December 2026 and passed. The final run remains on HOLD** until Adham authorizes it separately. This document authorizes no request. Section 7 records the pilot. The provider results in section 4 come from a fake network layer and are not live evidence.
 
 ## 1. Approval
 
-Adham approved these changes on 25 December 2026. **Leon has not separately reviewed them.** Adham's approval replaces the earlier rule that both students approve before coding. The implementation is by Claude Code (Claude Opus 5.6). The line-by-line [human code review](S5B_DECISIONS.md#5-pre-pilot-code-review-gate) is **NOT DONE**.
+Adham approved these changes on 25 December 2026. **Leon has not separately reviewed them.** Adham's approval replaces the earlier rule that both students approve before coding. The implementation is by Claude Code (Claude Opus 5.6). The line-by-line [human code review](S5B_DECISIONS.md#5-pre-pilot-code-review-gate) is **NOT DONE**. The pilot ran before it, and Adham moved it to after the final run.
 
 ## 2. What changed and why
 
@@ -97,10 +97,10 @@ A missing standard deviation is no longer drawn as zero. The smallest text is 9 
 
 ## 5. Limits
 
-- Google's Cloud guide says the model supports `seed`. The Developer API page read for this work does not mention it. A silently ignored seed cannot be detected. Report seeds as sent and recorded, not as proof of reproducible output.
-- The pinned SDK writes the thinking level as `thinking_level` inside `thinkingConfig`. Acceptance by the provider is **UNVERIFIED** until the pilot.
+- Google's Cloud guide says the model supports `seed`. The Developer API page read for this work does not mention it. The pilot requests with seeds were accepted, but a silently ignored seed cannot be detected. Report seeds as sent and recorded, not as proof of reproducible output.
+- The pinned SDK writes the thinking level as `thinking_level` inside `thinkingConfig`. The provider accepted it in the pilot.
 - The daily count covers this run only. Other use of the same project on a run day also uses the quota.
-- The daily quota classification relies on the quota ID in Google's structured error details. Its live format is **UNVERIFIED**.
+- The daily quota classification relies on the quota ID in Google's structured error details. Its live format is still **UNVERIFIED**, because the pilot hit no quota limit.
 - The certificates use the same SciPy/HiGHS engine as the primary solves.
 - Code, settings, package versions and the platform string must stay the same between days. Do not update WSL, Windows or packages during the run.
 - Recovery does not cover a claim, receipt or ledger file that is itself cut off by a power loss. The run then stays blocked for manual review.
@@ -110,9 +110,9 @@ A missing standard deviation is no longer drawn as zero. The smallest text is 9 
 - Figure 4 is now taller than before. The slide and report layouts must be adjusted in S6. The old report and slides still use the historical figures.
 - `scripts/build_submission_zip.py` now lists the new advice file but still omits the frozen dataset, as before. S7 must fix this.
 
-## 6. Pilot proposal
+## 6. Pilot plan
 
-**Not authorized.** It needs the code review and a separate explicit authorization.
+This is the plan written before the pilot. It asked for the code review first. Adham authorized the pilot without it. Section 7 has the result.
 
 | Repetition | Settings | Seed | Requests |
 |---|---|---:|---:|
@@ -131,3 +131,24 @@ python scripts/run_experiments.py --mode live --profile pilot --authorize-live \
 **Pass:** seeds and thinking level accepted, the expected model name returned, no truncated or malformed reply, saved text matches its digests, spacing of at least 5 s, and our request count agrees with AI Studio. Record token use and latency. **Coverage and alignment scores are not criteria**, and pilot results never enter the final data.
 
 The final run uses `--profile full --dispatch-limit 1300` and its own authorization ID. Add `--source RUN_DIRECTORY` with the same options to resume.
+
+## 7. Pilot result · 25 December 2026
+
+**PASS, with one check OPEN.** Adham authorized and ran the pilot at commit `5e4857a`. The chat supervisor (Claude) reviewed it from the output, as reported by Adham. Claude Code then checked the local run files without changing them or contacting the provider. **Pilot scores are never used.**
+
+| Check | Result | Confirmed in the local files |
+|---|---|---|
+| Runs | 3 of 3 LEG runs and 6 of 6 baselines succeeded | Yes |
+| Requests | 28: 25 valid replies and three 503 errors, each retried successfully | Yes. Every retry succeeded on the second attempt. |
+| Model | `gemini-3.5-flash-lite` | Yes, returned with all 25 replies |
+| Seeds and minimal thinking | Accepted | Yes. Seeds 91001, 92001 and 93001 were sent with every request of their run. |
+| Reply format | No truncated or malformed reply | Yes |
+| Digests | Match | Yes, for all 25 saved replies, the journal, the authorization record and the code at `5e4857a` |
+| Smallest wait between requests | 5.000 s | Yes |
+| Median reply time | 1.7 s reported | 1.8 s (1.792 s) from the journal times of the 25 valid replies |
+| Tokens | 25,624 in, 3,264 out | Yes |
+| Request count in AI Studio | **OPEN** | Not possible from local files |
+
+The human code review had **not** been done when the pilot ran. See the [review record](S5B_DECISIONS.md#5-pre-pilot-code-review-gate).
+
+**Final run.** It needs Adham's separate authorization, which has not been given. It must start on a later quota day than the pilot. The quota day changes at midnight Pacific time, which is 10:00 in Israel in winter. Retries use the daily cap of 450. Two days allow about 900 requests, and 850 are needed before retries and replacements, so a third day may be needed.
