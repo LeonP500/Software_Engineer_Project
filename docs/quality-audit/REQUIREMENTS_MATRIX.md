@@ -79,7 +79,7 @@ The original table above is the baseline assessment and is deliberately retained
 |---|---|---|
 | D01 | PASS | Two students and selected AIFQ1928 paper documented; individual work assessed separately. |
 | D02 | PASS | Owner-confirmed official Moodle selection. Lecturer work-plan review recommendation remains unverified. |
-| D03 | PARTIAL | Original example ZIP exists; rebuild final package and confirm actual deadline and submission in S7. |
+| D03 | PARTIAL | Original example ZIP exists; rebuild the final package and submit in S7. Due 6 January 2027, reported by Adham. |
 | D04 | PARTIAL | Historical 7-page English report meets structural caps; regenerate one final typed English PDF with 1/3/4/2 section caps and ≤10 total pages in S6. |
 | D05 | PARTIAL | Corrected model, hand-checkable toy, alternatives, tests documented in S1–S3; final design pages and component diagram still need updating. |
 | D06 | PARTIAL | S4–S5A evaluation protocol and deterministic evidence verified; final comparative results, graphs and discussion pending S5B–S6. |

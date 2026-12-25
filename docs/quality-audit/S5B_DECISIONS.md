@@ -170,6 +170,16 @@ All three change the frozen protocol. [S5B_PROTOCOL.md](S5B_PROTOCOL.md) fixes t
 
 Do the review after any approved changes, on the exact commit intended for the pilot. `src/experiment_protocol.py` also changed for S5B and is part of this review. A later change to reviewed code reopens this gate. Passing tests do not replace the review. The section 1 verification did not include it.
 
+**AI review, recorded separately.** It does not close any row above. The human review stays **OPEN**.
+
+| Field | Record |
+|---|---|
+| Reviewer and date | Claude (chat supervisor), 25 December 2026 |
+| Commit | `f5fcf09521fd46b14460c2fd22cbff77ec7b4a7c` |
+| Scope | Read the live code. Ran the test suite in a separate copy. Ran the full schedule four times with a fake provider. |
+| Result | 223 tests passed. All four fake-provider runs passed. No blocking findings. |
+| Source | Reported by Adham. Claude Code recorded it and did not see the review output. |
+
 ## 6. Gate
 
 The pilot requires all of the following:
