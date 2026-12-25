@@ -68,3 +68,47 @@ The newer rules require **at least two variables, each with at least two values*
 | T05 · P2 | Disclose AI tools, tasks and checks. Present only results actually produced and verified | PARTIAL | Report §4.3 and slide 10 name tools and checks. Table 1 verification fails and live provenance is unresolved. Record actual Codex audit assistance and human checks. A1, E2, D3, S0 and S6. |
 
 Original methods, real data, additional relevant experiments, thoughtful interpretation and clarity are grading opportunities. The geocoding review, fair equity comparison and documented sensitivity analysis address those aims directly. This matrix does not assign invented point weights or add an interface requirement.
+
+---
+
+## Current dispositions (25 December 2026 — living table)
+
+The original table above is the baseline assessment and is deliberately retained. This table tracks the reviewed implementation snapshot `b6f0346fd3bd8777a1f9d449db2674432376e4d8` and what remains before release. See [PROJECT_STATUS.md](../../PROJECT_STATUS.md) for the dated handoff and blockers. Status is scoped to the cited evidence; historical artifacts are not final deliverables.
+
+| ID | Current status | Current evidence / remaining action |
+|---|---|---|
+| D01 | PASS | Two students and selected AIFQ1928 paper documented; individual work assessed separately. |
+| D02 | PASS | Owner-confirmed official Moodle selection. Lecturer work-plan review recommendation remains unverified. |
+| D03 | PARTIAL | Original example ZIP exists; rebuild final package and confirm actual deadline and submission in S7. |
+| D04 | PARTIAL | Historical 7-page English report meets structural caps; regenerate one final typed English PDF with 1/3/4/2 section caps and ≤10 total pages in S6. |
+| D05 | PARTIAL | Corrected model, hand-checkable toy, alternatives, tests documented in S1–S3; final design pages and component diagram still need updating. |
+| D06 | PARTIAL | S4–S5A evaluation protocol and deterministic evidence verified; final comparative results, graphs and discussion pending S5B–S6. |
+| D07 | PARTIAL | Closing summary must reflect corrected model, results, limits, contributions, AI and references; S6. |
+| D08 | PARTIAL | Code/tests, frozen inputs and graph/export infrastructure reviewed; final ZIP contents and acquisition instructions require clean-extraction verification. |
+| D09 | PARTIAL | README revised for corrected workflow; final platform/commands, dependencies, outputs and reproduction instructions must be rechecked S6–S7. |
+| D10 | PARTIAL | Reproducible run protocol and historical artifacts exist; corrected final results/parameters, figures and presented deck pending. |
+| M01 | PASS | S1 frozen locality model, greenfield scope, candidate/demand eligibility and limitations explicit; explain in final report. |
+| M02 | PARTIAL | S3 common hard cardinality constraints and weighted Equity policy corrected; soft advice scores documented; confirm advice provenance and weight/threshold rationale. |
+| M03 | PASS | S2 coverage, normalized advice rule mean and scoring/rounding specified and checked; disclose proxy limits and lack of expert validation. |
+| M04 | PASS | S2 scripted Algorithm 1 loop, final iterate and proposal/realization verified; S4 reproducibility checks. Live performance remains unverified. |
+| M05 | PASS | S2 constructed Table 1 trace 10,4,3=17, cutoff and theorem assumptions documented; independent additional 5,490 cases passed. Historical report must be corrected. |
+| M06 | PARTIAL | S3 independent validation and S5A solver certificates/formulations support alternatives; final report and genuine individual contributions still pending. |
+| M07 | PASS | Modular data, solver, validator, evaluation, protocol, run store and dispatch code. Refresh diagram S6. |
+| M08 | PASS | Hand-verified toy and edge cases, malicious/corrupt records and independent small-set checks. B native suite 145 passed; independent 142 executable cases through a direct harness, not native pytest. |
+| M09 | PARTIAL | S3–S5A validation, failure preservation, aggregation and bounded dispatch checks passed offline. Revalidate every final observation and report failures. |
+| X01 | PASS | Testable feedback, alpha, budget and radius questions; independent real Israeli data; clinical/proxy limitations disclosed. |
+| X02 | PARTIAL | S1 1,219-site freeze, source files/graph fingerprints and exclusion ledger; demographic date and age-table reuse terms uncertain; confirm advice authorship and final input distributions. |
+| X03 | PARTIAL | S3 same primary feasible set; S4 shared references, timing contract, separate feedback information and provenance; final matched comparisons pending. No pure language-only causal claim. |
+| X04 | PARTIAL | Frozen S5A plan uses alpha 0/.25/.5/.75 plus Greedy endpoint, b 10/15/20, radius 8/15/25; sufficient planned levels, actual corrected experiments still pending. |
+| X05 | UNVERIFIED | Plan 9×10 stochastic replicate IDs, 15 unique deterministic solves. Genuine independent request sequences on corrected dataset not yet collected; no provider seeding claim. |
+| X06 | PASS | Coverage in people/% of represented weight, alignment and Gini unitless, runtime seconds; code computes metrics. Final timing conditions still need reporting. |
+| X07 | PARTIAL | S4 summary code computes sample SD and explicit counts/failures; verified offline rehearsal, final statistics pending. |
+| X08 | PARTIAL | Evidence labels and plotting safeguards tested locally; regenerate final graphs and verify axes, legends, units and representative map identity. |
+| X09 | PARTIAL | Scope, proxy and fairness limits specified; final trade-offs, unexpected outcome and defensible conclusions require corrected experiments. |
+| T01 | PARTIAL | Original slide structure exists; corrected deck and live/offline toy demo to be rebuilt on accepted evidence. |
+| T02 | UNVERIFIED | Required 3–5 minutes per student plus questions; timed rehearsal, roles and whole-system understanding pending. |
+| T03 | PARTIAL | Shared audit branch, documented stages and work log now exist; both students must confirm actual substantive contributions. |
+| T04 | PARTIAL | S1 source manifests and paper references; finish citations, reuse terms, advice provenance, external code sources and final bibliography. |
+| T05 | PARTIAL | Stage notes document AI-assisted changes and checks; confirm actual assistance and human checks in final report, no fabricated provenance/results. |
+
+**Update rule:** every task must record affected rows with precise evidence and remaining limitations, retain baseline history, and update the living project status. No overall grade prediction or unsupported certification.
