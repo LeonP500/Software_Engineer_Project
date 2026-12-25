@@ -8,12 +8,12 @@
 
 ## 1. Project Overview
 
-This prototype implements the **LEG (Large language model and Extended Greedy)** framework and evaluates it on an **original, real-world Israeli public-health dataset**: placing emergency medical / MDA stations across **1,082 geocoded Israeli localities** (10,414,315 residents across all 7 administrative districts), combining official government demographic data (`data.gov.il`) with multi-stakeholder qualitative expert advice.
+This project adapts LEG to hypothetical greenfield emergency facility placement in Israel. Corrected experiments use the [frozen S1 benchmark](docs/quality-audit/S1_FROZEN.md) with **1,219 localities and 10,963,973 registered population weight**. The statistical locality definition is from 2024. The demographic reference date remains uncertain. Historical runs used 1,082 localities and a different feasible set for Equity-ILP.
 
-We compare five methods on identical inputs, constraints, and metrics:
+The corrected comparison uses five methods on the same feasible set.
 1. **Exact-ILP (`HiGHS MILP`)** — computes the exact Maximum Coverage optimum $\text{OPT}_b$.
 2. **Greedy** — classical Nemhauser et al. (1978) monotone submodular $(1-1/e)$-approximation.
-3. **Equity-ILP** — classical multi-objective scalarized ILP (periphery & elderly 65+ weighting + universal district coverage constraint).
+3. **Equity-ILP** — weighted coverage with total elderly weight 3× and a 2× multiplier in North and South. A mandatory district minimum is a separate optional policy.
 4. **LEG-Verbal** — Algorithm 1 & Algorithm 2 (`GuidedGreedy`) with iterative natural-language verbal reflection and prompt optimization.
 5. **LEG-Quantitative** — ablation variant using numeric feedback only (Section 5.2 of the paper).
 
@@ -24,7 +24,8 @@ We compare five methods on identical inputs, constraints, and metrics:
 ```text
 ├── data/
 │   ├── raw/                             # Raw cached JSON/ZIP downloads from data.gov.il & GeoNames
-│   ├── israel_localities.csv            # Cleaned real dataset (1,082 localities, 7 districts, age groups)
+│   ├── frozen/s1-2024-v1/               # Corrected input, manifest and population ledger
+│   ├── israel_localities.csv            # Historical replay input only
 │   └── expert_advice.json               # 10 multi-stakeholder qualitative advice sentences + scoring rules
 ├── src/
 │   ├── models.py                        # Core data classes (Locality, AdviceItem, ProblemInstance, AllocationResult)
@@ -45,7 +46,8 @@ We compare five methods on identical inputs, constraints, and metrics:
 │   ├── generate_architecture_diagram.py # Generates docs/component_diagram.png
 │   └── build_report_pdf.py              # Builds the consolidated English PDF report (<=10 pages)
 ├── tests/                               # Pytest suite (toy checks, Table 1 reproduction, constraints, edge cases)
-├── results/                             # Generated CSVs, JSON config, PNG figures, and interactive HTML map
+├── results/                             # Preserved historical artifacts
+├── runs/                                # Local S4 run directories, excluded from Git
 ├── docs/                                # Component diagram, English PDF report, and presentation outline
 ├── requirements.txt                     # Exact pinned Python dependencies
 └── .env.example                         # Gemini API key configuration template
@@ -65,57 +67,40 @@ python -m venv .venv
 # 2. Install pinned dependencies
 .venv\Scripts\pip.exe install -r requirements.txt
 
-# 3. (For live Gemini API runs) Copy .env.example to .env and paste your GEMINI_API_KEY
-Copy-Item .env.example .env
+# Offline use needs no credentials.
 ```
 
 ---
 
 ## 4. Commands to Run & Reproduce
 
-### A. Rebuild Real Israel Dataset (optional — `data/israel_localities.csv` is already included)
-```powershell
-# Re-download live from data.gov.il & GeoNames:
-.venv\Scripts\python.exe scripts\download_israel_data.py
+### A. Inputs
 
-# Or rebuild offline from data/raw/ cache:
-.venv\Scripts\python.exe scripts\download_israel_data.py --use-cache
-```
+Corrected runs verify `data/frozen/s1-2024-v1/localities.csv` and its 1,219-site coverage graph. The older `data/israel_localities.csv` and `results/` are historical evidence. Keep both unchanged.
 
 ### B. Run Small Hand-Verified Toy Example
 ```powershell
 .venv\Scripts\python.exe scripts\run_toy_example.py
 ```
-**Expected output:** Prints exact allocations for `Exact-ILP` ($f=170, g=0.50$), `Greedy` ($f=170, g=0.50$), `GuidedGreedy` at $(\alpha,\beta)\in\{(0,1),(0.5,1),(0.5,0.6)\}$, and `LEG-Verbal`, ending with `ALL HAND-VERIFIED TOY CHECKS PASSED SUCCESSFULLY!`.
+The [constructed Table 1 instance](docs/quality-audit/S2_ALGORITHMS.md) yields gains **10, 4, 3** and cumulative coverage **10, 14, 17**. The separate four-cell example checks Exact-ILP and Greedy (170), three GuidedGreedy cases (110, 170, 110) and simulated LEG-Verbal (110). The command exits unsuccessfully on a failed check.
 
 ### C. Run Automated Validation & Edge-Case Tests
 ```powershell
 .venv\Scripts\pytest.exe -v
 ```
-**Expected output:** `10 passed` covering toy verification, Paper Table 1 reproduction, real-dataset Theorem 4.1 checks, intentional violation detection, and 4 edge cases.
+The offline suite checks geographic reconstruction, hand-calculated examples, small-set enumeration for Theorem 4.1, scripted LEG prompts and feedback, advice scores, constraints and edge cases.
 
-### D. Reproduce All Experiments, Charts & Interactive Map
-```powershell
-# Live Google Gemini API run (requires valid GEMINI_API_KEY in .env):
-.venv\Scripts\python.exe scripts\run_experiments.py --llm gemini --model gemini-3.5-flash-lite --runs 10 --iterations 5
+### D. Isolated offline execution
 
-# Or fast offline seeded dry-run (no API key required; clearly tagged as simulated_offline):
-.venv\Scripts\python.exe scripts\run_experiments.py --llm simulated --runs 10 --iterations 10
+With the virtual environment active, run these from the project root.
+
+```sh
+python scripts/run_experiments.py
+python scripts/run_experiments.py --mode simulation --dry-run
+python scripts/run_experiments.py --mode scripted --profile rehearsal --runs 2 --iterations 1 --workers 2
+python scripts/run_experiments.py --mode replay --source runs/scripted/RUN_ID
 ```
-**Expected outputs saved in `results/`:**
-- `results/experiment_runs_raw.csv` — every individual run, seed, metric, and validation flag.
-- `results/experiment_iterations.csv` — per-iteration convergence trace (iterations 0–10).
-- `results/experiment_summary.csv` — aggregated mean ± std summary table.
-- `results/experiment_config.json` — exact run parameters, dataset metadata, and random seeds.
-- `results/fig1_verbal_vs_quantitative.png` — convergence comparison (Verbal vs. Quantitative).
-- `results/fig2_alpha_tradeoff.png` — $\alpha$ sweep with Exact-ILP OPT and Theorem 4.1 bound.
-- `results/fig3_budget_and_radius_comparison.png` — Pareto trade-off, budget & radius sensitivity.
-- `results/fig4_spatial_and_district_comparison.png` — Israel spatial placement + district bar chart.
-- `results/israel_allocation_map.html` — interactive Folium map (open in any web browser).
 
-### E. Regenerate Component Diagram & Consolidated PDF Report (<= 10 pages)
-```powershell
-.venv\Scripts\python.exe scripts\generate_architecture_diagram.py
-.venv\Scripts\python.exe scripts\build_report_pdf.py
-```
-**Expected output:** `docs/LEG_Israel_Project_Report.pdf` (4 required sections in a single PDF, $\le 10$ pages).
+The default reconciles the archived final metrics without verifying historical provider activity or optimality. Replace `RUN_ID` with the printed directory name. Corrected runs create separate directories under `runs/`. For resume, repeat the original mode and options with `--source` pointing to that run. Replay never creates a provider client. The offline simulator and scripted fixtures produce distinct evidence labels. The historical report and slide templates contain fixed live claims and reject incompatible evidence.
+
+Live use requires explicit authorization, an explicit model and an environment credential. See [S4 reproducibility](docs/quality-audit/S4_REPRODUCIBILITY.md) for the execution contract and interruption limits.

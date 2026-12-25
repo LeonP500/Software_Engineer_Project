@@ -11,7 +11,6 @@ Implements:
 from __future__ import annotations
 
 import json
-import math
 import time
 from typing import Any
 
@@ -21,9 +20,10 @@ from src.evaluator import (
     compute_district_allocation,
     compute_district_coverage_contributions,
     compute_equity_gini,
+    validate_balance,
 )
 from src.models import AllocationResult, ProblemInstance
-from src.solvers.greedy import greedy_select, guided_greedy_select
+from src.solvers.greedy import greedy_select, guided_greedy_select, nonnegative_count
 from src.solvers.llm_client import BaseLLMClient, repair_district_allocation
 from src.validator import validate_allocation
 
@@ -106,16 +106,23 @@ def run_leg(
     iterations: int = 10,
     feedback_mode: str = "verbal",
     use_beta1_heuristic: bool = False,
-    opt_coverage: float | None = None,
+    opt_coverage: AllocationResult | float | None = None,
 ) -> AllocationResult:
     """Execute Algorithm 1 (LEG) with either 'verbal' or 'quantitative' feedback."""
+    validate_balance(alpha, beta)
+    iterations = nonnegative_count(iterations, "iterations")
+    if use_beta1_heuristic:
+        raise ValueError("Remark 2 is disabled. Algorithm 1 starts every guided solve from empty.")
     if feedback_mode not in ("verbal", "quantitative"):
         raise ValueError(f"feedback_mode must be 'verbal' or 'quantitative', got {feedback_mode}")
 
     t0 = time.perf_counter()
 
     # Step 1 (Init): Classic Greedy allocation S_0
-    s_prev = greedy_select(instance, budget)
+    requested_budget = budget
+    s_prev = greedy_select(instance, requested_budget)
+    # A capped request must use the same effective size in the prompt, repair and scoring.
+    budget = len(s_prev)
     h_prev = compute_district_allocation(instance, s_prev)
     f_prev = compute_coverage(instance, s_prev)
     align_prev, breakdown_prev = compute_advice_alignment(instance, s_prev, budget)
@@ -124,6 +131,7 @@ def run_leg(
     history: list[dict[str, Any]] = [
         {
             "iteration": 0,
+            "selected_indices": list(s_prev),
             "coverage": f_prev,
             "coverage_pct": (100.0 * f_prev / instance.total_population) if instance.total_population > 0 else 0.0,
             "advice_alignment": align_prev,
@@ -133,37 +141,6 @@ def run_leg(
             "feedback_summary": "Initial Greedy baseline S_0",
         }
     ]
-
-    # Trivial edge case: zero budget or empty instance
-    if budget <= 0 or instance.num_localities == 0:
-        runtime = time.perf_counter() - t0
-        res = AllocationResult(
-            method=f"LEG-{feedback_mode.title()}",
-            selected_indices=s_prev,
-            district_allocation=h_prev,
-            coverage=f_prev,
-            coverage_pct=0.0,
-            advice_alignment=align_prev,
-            advice_breakdown=breakdown_prev,
-            equity_gini=gini_prev,
-            runtime_sec=runtime,
-            params={
-                "budget": budget,
-                "alpha": alpha,
-                "beta": beta,
-                "iterations": iterations,
-                "feedback_mode": feedback_mode,
-                "llm_backend": llm_client.backend_name,
-            },
-            iterations_history=history,
-        )
-        validate_allocation(instance, res, budget, opt_coverage=opt_coverage, alpha=alpha, beta=beta)
-        return res
-
-    # Optional Remark 2 pre-allocation when beta == 1.0
-    min_greedy_selected: list[int] = []
-    if use_beta1_heuristic and math.isclose(beta, 1.0) and alpha > 0.0:
-        min_greedy_selected = greedy_select(instance, math.ceil(alpha * budget))
 
     p_fix = _build_fixed_prompt(instance, budget, alpha, beta, h_prev)
     p_editable = (
@@ -185,7 +162,9 @@ def run_leg(
     breakdown_curr = breakdown_prev
     gini_curr = gini_prev
 
-    for it in range(1, iterations + 1):
+    # An empty ground set or zero budget needs no proposal or reflection.
+    limit = iterations if budget else 0
+    for it in range(1, limit + 1):
         prompt_i = p_fix + p_editable
 
         # Step 2 (LLM): propose district-level budget vector d
@@ -207,29 +186,8 @@ def run_leg(
         )
         repair_logs.extend(repair_notes)
 
-        # Step 3 (Solve): GuidedGreedy(alpha, beta, b, V, S_base, d)
-        if use_beta1_heuristic and min_greedy_selected:
-            # Subtract already-placed greedy facilities from district budget
-            h_min = compute_district_allocation(instance, min_greedy_selected)
-            rem_d = {d: max(0, d_repaired[d] - h_min[d]) for d in instance.districts}
-            s_next = guided_greedy_select(
-                instance=instance,
-                alpha=0.0,
-                beta=1.0,
-                budget=budget,
-                district_budget=rem_d,
-                initial_selected=min_greedy_selected,
-            )
-        else:
-            s_next = guided_greedy_select(
-                instance=instance,
-                alpha=alpha,
-                beta=beta,
-                budget=budget,
-                district_budget=d_repaired,
-                initial_selected=None,
-            )
-
+        # Step 3 starts from the empty set. Quotas are soft guidance.
+        s_next = guided_greedy_select(instance, alpha, beta, budget, d_repaired)
         h_next = compute_district_allocation(instance, s_next)
         f_next = compute_coverage(instance, s_next)
         align_next, breakdown_next = compute_advice_alignment(instance, s_next, budget)
@@ -282,6 +240,11 @@ def run_leg(
         history.append(
             {
                 "iteration": it,
+                "selected_indices": list(s_curr),
+                "proposed_allocation": dict(raw_d),
+                "desired_allocation": dict(d_repaired),
+                "repair_notes": list(repair_notes),
+                "delta_h": delta_h,
                 "coverage": f_curr,
                 "coverage_pct": (100.0 * f_curr / instance.total_population) if instance.total_population > 0 else 0.0,
                 "advice_alignment": align_curr,
@@ -306,7 +269,8 @@ def run_leg(
         equity_gini=gini_curr,
         runtime_sec=runtime,
         params={
-            "budget": budget,
+            "budget": requested_budget,
+            "effective_budget": budget,
             "alpha": alpha,
             "beta": beta,
             "iterations": iterations,
@@ -318,6 +282,6 @@ def run_leg(
         notes="; ".join(repair_logs[:5]) if repair_logs else "Clean execution",
     )
     validate_allocation(
-        instance, result, budget, opt_coverage=opt_coverage, alpha=alpha, beta=beta
+        instance, result, requested_budget, opt_coverage=opt_coverage, alpha=alpha, beta=beta
     )
     return result

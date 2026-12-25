@@ -30,17 +30,15 @@ def test_all_solvers_satisfy_constraints_and_theorem41(israel_instance) -> None:
     ilp_res = run_exact_ilp(israel_instance, budget)
     assert ilp_res.validation_passed, ilp_res.validation_errors
 
-    greedy_res = run_greedy(israel_instance, budget, opt_coverage=ilp_res.coverage)
+    greedy_res = run_greedy(israel_instance, budget, opt_coverage=ilp_res)
     assert greedy_res.validation_passed, greedy_res.validation_errors
     assert greedy_res.coverage <= ilp_res.coverage + 1e-6
 
     eq_ilp_res = run_equity_weighted_ilp(
-        israel_instance, budget, opt_coverage=ilp_res.coverage
+        israel_instance, budget, opt_coverage=ilp_res
     )
     assert eq_ilp_res.validation_passed, eq_ilp_res.validation_errors
-    # Every district must have >= 1 facility under equity ILP
-    for d in israel_instance.districts:
-        assert eq_ilp_res.district_allocation[d] >= 1
+    assert eq_ilp_res.params['min_one_per_district'] is False
 
     # Check LEG across (alpha, beta) pairs against exact OPT_b guarantee
     for alpha, beta in [(0.0, 1.0), (0.5, 1.0), (0.5, 0.5), (1.0, 1.0)]:
@@ -52,9 +50,10 @@ def test_all_solvers_satisfy_constraints_and_theorem41(israel_instance) -> None:
             llm_client=SimulatedLLMClient(seed=42),
             iterations=5,
             feedback_mode="verbal",
-            opt_coverage=ilp_res.coverage,
+            opt_coverage=ilp_res,
         )
         assert leg_res.validation_passed, leg_res.validation_errors
+        assert leg_res.guarantee_status == 'passed'
         bound = theoretical_guarantee_factor(alpha, beta) * ilp_res.coverage
         assert leg_res.coverage + 1e-6 >= bound
 

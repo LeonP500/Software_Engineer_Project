@@ -6,6 +6,7 @@ Output: docs/LEG_Israel_Presentation_HE.pptx
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -292,6 +293,10 @@ def add_notes(slide, text: str) -> None:
 
 
 def main() -> None:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from src.publication import require_live_template
+    require_live_template(RESULTS_DIR)
     df_sum = pd.read_csv(RESULTS_DIR / "experiment_summary.csv")
     meta = json.loads((RESULTS_DIR / "experiment_config.json").read_text(encoding="utf-8"))
 

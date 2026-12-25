@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from numbers import Real
 from typing import Iterable
 
 import numpy as np
@@ -96,7 +97,7 @@ def evaluate_single_advice(
 ) -> float:
     """Evaluate auxiliary scoring function g_a(h(S)) in [0, 1] for one advice item.
 
-    Supported rule types (all smooth in [0, 1] so partial progress is measurable):
+    Supported rule types (bounded scores for partial progress):
     - min_facilities: district must receive >= min_count facilities.
     - max_facilities: district must receive <= max_count facilities.
     - min_group_share: sum of facilities in target_districts >= min_share * budget.
@@ -150,7 +151,7 @@ def evaluate_single_advice(
     if rule == "min_every_district":
         min_each = float(p.get("min_each", 1))
         active_districts = p.get("districts", instance.districts)
-        if not active_districts:
+        if min_each <= 0 or not active_districts:
             return 1.0
         scores = [min(1.0, h.get(d, 0) / min_each) for d in active_districts]
         return float(sum(scores) / len(scores))
@@ -162,7 +163,7 @@ def evaluate_single_advice(
         diff = float(h.get(d_high, 0) - h.get(d_low, 0))
         if diff >= margin:
             return 1.0
-        # Smooth ramp from 0 when diff <= -budget/2 to 1 when diff >= margin
+        # Linear ramp from 0 at margin - span to 1 at margin.
         span = max(1.0, margin + max(2.0, budget * 0.25))
         return max(0.0, 1.0 - (margin - diff) / span)
 
@@ -192,14 +193,25 @@ def evaluate_single_advice(
     raise ValueError(f"Unsupported advice rule_type: {rule}")
 
 
+def validate_advice_ids(ids: Iterable[str]) -> set[str]:
+    """Each advice component must contribute exactly once to the mean."""
+    seen = set()
+    for key in ids:
+        if not isinstance(key, str) or not key.strip() or key in seen:
+            raise ValueError(f"Missing or duplicate advice ID: {key!r}")
+        seen.add(key)
+    return seen
+
+
 def compute_advice_alignment(
     instance: ProblemInstance,
     selected_indices: Iterable[int],
     budget: int,
 ) -> tuple[float, dict[str, float]]:
-    """Compute normalized aggregate alignment score g_eval(S) in [0, 1] (Eq. 2)."""
+    """Normalize Eq. 2 by item count, rounding each component to six decimals."""
     if not instance.advice_items:
         return 1.0, {}
+    validate_advice_ids(item.advice_id for item in instance.advice_items)
     h = compute_district_allocation(instance, selected_indices)
     breakdown: dict[str, float] = {}
     for item in instance.advice_items:
@@ -210,6 +222,14 @@ def compute_advice_alignment(
     return overall, breakdown
 
 
+def validate_balance(alpha: float, beta: float) -> None:
+    """Reject invalid parameters even for trivial budgets and zero iterations."""
+    for name, value in (("alpha", alpha), ("beta", beta)):
+        if isinstance(value, bool) or not isinstance(value, Real) or not 0 <= value <= 1:
+            raise ValueError(f"{name} must be a finite number in [0, 1]")
+
+
 def theoretical_guarantee_factor(alpha: float, beta: float) -> float:
     """Theorem 4.1 exponential lower bound factor: 1 - exp(-alpha * beta)."""
-    return 1.0 - math.exp(-alpha * beta)
+    validate_balance(alpha, beta)
+    return -math.expm1(-float(alpha) * float(beta))

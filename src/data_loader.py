@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from src.evaluator import validate_advice_ids
 from src.models import AdviceItem, Locality, ProblemInstance
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -36,6 +37,7 @@ def load_advice_items(
 ) -> list[AdviceItem]:
     """Load qualitative expert advice items from JSON."""
     payload = json.loads(Path(advice_path).read_text(encoding="utf-8"))
+    available = validate_advice_ids(entry.get("advice_id") for entry in payload["advice_items"])
     items = [
         AdviceItem(
             advice_id=entry["advice_id"],
@@ -47,7 +49,9 @@ def load_advice_items(
         for entry in payload["advice_items"]
     ]
     if advice_ids is not None:
-        id_set = set(advice_ids)
+        id_set = validate_advice_ids(advice_ids)
+        if missing := id_set - available:
+            raise ValueError(f"Unknown advice IDs: {sorted(missing)}")
         items = [it for it in items if it.advice_id in id_set]
     return items
 

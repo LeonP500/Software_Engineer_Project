@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-import numpy as np
+import pytest
 
-from scripts.run_toy_example import build_toy_instance
+from scripts import run_toy_example as toy
 from src.evaluator import compute_advice_alignment, compute_coverage
-from src.models import Locality, ProblemInstance
 from src.solvers.greedy import guided_greedy_select, run_greedy
 from src.solvers.ilp import run_exact_ilp
 
 
 def test_toy_exact_ilp_and_greedy_match_hand_calculation() -> None:
-    inst = build_toy_instance()
+    inst = toy.build_toy_instance()
     ilp_res = run_exact_ilp(inst, budget=2)
     greedy_res = run_greedy(inst, budget=2, opt_coverage=ilp_res.coverage)
 
@@ -26,7 +25,7 @@ def test_toy_exact_ilp_and_greedy_match_hand_calculation() -> None:
 
 
 def test_toy_guided_greedy_alpha_beta_tradeoff() -> None:
-    inst = build_toy_instance()
+    inst = toy.build_toy_instance()
     d_llm = {"North": 2, "Center": 0}
 
     # alpha=0 -> 100% LLM district allocation {North: 2}
@@ -47,29 +46,36 @@ def test_toy_guided_greedy_alpha_beta_tradeoff() -> None:
     assert compute_coverage(inst, sel_b06) == 110.0
 
 
-def test_reproduce_paper_table1_running_example() -> None:
-    """Reproduce Table 1 (Page 5 of AIFQ1928.pdf): alpha=0.25, beta=0.5, b=3, d={T1: 3, T2: 0}."""
-    localities = [
-        Locality("a", "T1_a", "א", "T1", "T1", 32.0, 35.0, 4),
-        Locality("b", "T1_b", "ב", "T1", "T1", 32.1, 35.0, 4),
-        Locality("c", "T1_c", "ג", "T1", "T1", 32.2, 35.0, 3),
-        Locality("d", "T2_a", "ד", "T2", "T2", 32.3, 35.0, 10),
-        Locality("e", "T2_b", "ה", "T2", "T2", 32.4, 35.0, 8),
-    ]
-    inst = ProblemInstance(
-        name="Paper_Table1",
-        localities=localities,
-        districts=["T1", "T2"],
-        district_to_indices={"T1": [0, 1, 2], "T2": [3, 4]},
-        coverage_sets=[frozenset({i}) for i in range(5)],
-        weights=np.array([4.0, 4.0, 3.0, 10.0, 8.0]),
-        coverage_radius_km=1.0,
-    )
-    sel = guided_greedy_select(
-        inst, alpha=0.25, beta=0.5, budget=3, district_budget={"T1": 3, "T2": 0}
-    )
-    # Iter 1 (|S|=0 < ceil(0.75)=1): c=10 (idx 3), c_d=4 (idx 0); 4 < 0.5*10 -> pick idx 3 (10)
-    # Iter 2 (|S|=1 >= 1): pick c_d = idx 0 (4)
-    # Iter 3 (|S|=2 >= 1): pick c_d = idx 1 (4)
-    assert sel == [3, 0, 1]
-    assert compute_coverage(inst, sel) == 18.0
+def test_table1_marginal_trace() -> None:
+    """A disjoint construction consistent with Table 1, not a unique inverse."""
+    inst = toy.build_table1_instance()
+    assert inst.weights.tolist() == [4, 3, 3, 10, 8]
+    trace = []
+    selected = guided_greedy_select(inst, .25, .5, 3, {"T1": 3, "T2": 0}, trace=trace)
+    assert selected == [3, 0, 1]
+    assert [step["best_gain"] for step in trace] == [10, 8, 8]
+    assert [step["guided_gain"] for step in trace] == [4, 4, 3]
+    assert [step["chosen_gain"] for step in trace] == [10, 4, 3]
+    assert [step["protected"] for step in trace] == [True, False, False]
+    assert [step["quota_before"]["T1"] for step in trace] == [3, 3, 2]
+    assert [compute_coverage(inst, selected[:i]) for i in (1, 2, 3)] == [10, 14, 17]
+    assert toy.compute_district_allocation(inst, selected) == {"T1": 2, "T2": 1}
+
+
+@pytest.mark.parametrize("solver,field,bad", [
+    ("run_greedy", "coverage", 169),
+    ("run_exact_ilp", "advice_alignment", 1.),
+    ("run_leg", "validation_passed", False),
+])
+def test_example_cannot_print_success_on_bad_result(monkeypatch, capsys, solver, field, bad):
+    original = getattr(toy, solver)
+
+    def corrupted(*args, **kwargs):
+        result = original(*args, **kwargs)
+        setattr(result, field, bad)
+        return result
+
+    monkeypatch.setattr(toy, solver, corrupted)
+    with pytest.raises(AssertionError):
+        toy.main()
+    assert "CHECKS PASSED" not in capsys.readouterr().out

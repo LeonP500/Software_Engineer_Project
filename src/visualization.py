@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from src.evaluator import compute_covered_indices, theoretical_guarantee_factor
+from src.publication import LABELS, backend_mode, frame_label
 from src.models import AllocationResult, ProblemInstance
 
 plt.rcParams.update(
@@ -25,12 +26,18 @@ plt.rcParams.update(
 )
 
 
+def snapshot_label(snapshots):
+    return LABELS[backend_mode(r.params.get("llm_backend", "deterministic") for r in snapshots.values())]
+
+
 def plot_verbal_vs_quantitative(
     df_iter: pd.DataFrame,
     df_raw: pd.DataFrame,
     out_path: Path,
 ) -> None:
     """Figure 1: Convergence over iterations (Verbal vs. Quantitative, like Paper Figs. 5-7)."""
+    if set(df_iter["backend_mode"]) != set(df_raw["backend_mode"]):
+        raise ValueError("Mixed convergence evidence")
     greedy_row = df_raw[
         (df_raw["exp_group"] == "exp1_feedback") & (df_raw["method"] == "Greedy")
     ].iloc[0]
@@ -91,7 +98,7 @@ def plot_verbal_vs_quantitative(
         ax_bot.legend(loc="lower right")
 
     fig.suptitle(
-        "Israel Emergency Facilities (b=15, R=15 km, α=0.0, β=1.0): Verbal vs. Quantitative Feedback",
+        frame_label(df_raw) + " · " + "Israel Emergency Facilities (b=15, R=15 km, α=0.0, β=1.0): Verbal vs. Quantitative Feedback",
         fontsize=12,
         fontweight="bold",
     )
@@ -117,7 +124,7 @@ def plot_alpha_tradeoff(df_raw: pd.DataFrame, out_path: Path) -> None:
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.3))
     x_pos = np.arange(len(alphas))
-    labels = [f"{a:g}" for a in alphas]
+    labels = ["Greedy (n=1)" if a == 1 else f"{a:g}" for a in alphas]
 
     # Left: Coverage vs alpha + theoretical bound
     ax1.bar(
@@ -127,7 +134,7 @@ def plot_alpha_tradeoff(df_raw: pd.DataFrame, out_path: Path) -> None:
         capsize=4,
         color="#2563EB",
         alpha=0.85,
-        label="LEG-Verbal Coverage (mean ± std)",
+        label="Coverage (mean ± sample SD where available)",
     )
     ax1.plot(
         x_pos,
@@ -156,7 +163,7 @@ def plot_alpha_tradeoff(df_raw: pd.DataFrame, out_path: Path) -> None:
         capsize=4,
         color="#E11D48",
         alpha=0.85,
-        label="LEG-Verbal Alignment (mean ± std)",
+        label="Alignment (mean ± sample SD where available)",
     )
     ax2.set_xticks(x_pos)
     ax2.set_xticklabels(labels)
@@ -168,7 +175,7 @@ def plot_alpha_tradeoff(df_raw: pd.DataFrame, out_path: Path) -> None:
     ax2.legend(loc="upper right")
 
     fig.suptitle(
-        "Controllable Coverage–Alignment Trade-Off as α Increases (Israel, b=15, R=15 km)",
+        frame_label(df_raw) + " · " + "Controllable Coverage–Alignment Trade-Off as α Increases (Israel, b=15, R=15 km)",
         fontsize=12,
         fontweight="bold",
     )
@@ -272,7 +279,7 @@ def plot_budget_and_radius_comparison(df_raw: pd.DataFrame, out_path: Path) -> N
     ax.legend(fontsize=7.5, loc="lower right")
 
     fig.suptitle(
-        "Comparative Evaluation Across Methods, Budgets, and Response Radii",
+        frame_label(df_raw) + " · " + "Comparative Evaluation Across Methods, Budgets, and Response Radii",
         fontsize=12,
         fontweight="bold",
     )
@@ -289,13 +296,13 @@ def plot_spatial_and_district_comparison(
     """Figure 4: Static geographic map of Israel + district distribution (Paper Fig. 9 analog)."""
     fig, (ax_map, ax_bar) = plt.subplots(1, 2, figsize=(11.5, 5.5), gridspec_kw={"width_ratios": [1.05, 1.2]})
 
-    # Left: Spatial scatter of all 1,082 localities + selected facilities
+    # Spatial scatter of the current instance and selected facilities
     lons = [loc.lon for loc in instance.localities]
     lats = [loc.lat for loc in instance.localities]
     pops = np.array([loc.population for loc in instance.localities], dtype=float)
     sizes = 4 + 35 * (pops / pops.max()) ** 0.5
 
-    ax_map.scatter(lons, lats, s=sizes, c="#CBD5E1", alpha=0.65, edgecolors="none", label="Localities (N=1,082)")
+    ax_map.scatter(lons, lats, s=sizes, c="#CBD5E1", alpha=0.65, edgecolors="none", label=f"Localities (N={instance.num_localities:,})")
 
     styles = [
         ("Exact-ILP", "#059669", "^", 95),
@@ -352,7 +359,7 @@ def plot_spatial_and_district_comparison(
     ax_bar.legend(loc="upper right", fontsize=8)
 
     fig.suptitle(
-        "Spatial & Regional Allocation Patterns Across Israel's 7 Districts",
+        snapshot_label(snapshots) + " · " + "Spatial & Regional Allocation Patterns Across Israel's 7 Districts",
         fontsize=12,
         fontweight="bold",
     )
@@ -367,11 +374,16 @@ def build_interactive_israel_map(
     out_html: Path,
 ) -> None:
     """Create an interactive Folium HTML map with toggleable method layers for class presentation."""
+    label = snapshot_label(snapshots)
+    budgets = {r.params["effective_budget"] for r in snapshots.values()}
+    if len(budgets) != 1:
+        raise ValueError("Mixed map budgets")
+    budget = budgets.pop()
     m = folium.Map(location=[31.78, 35.05], zoom_start=8, tiles="OpenStreetMap")
 
     # Background sample of top 250 populated localities for visual context
     bg_layer = folium.FeatureGroup(name="Major Israeli Localities (Population)", show=True)
-    for loc in instance.localities[:250]:
+    for loc in sorted(instance.localities, key=lambda x: -x.population)[:250]:
         folium.CircleMarker(
             location=[loc.lat, loc.lon],
             radius=max(2.0, min(9.0, (loc.population / 120000.0) ** 0.5 * 5)),
@@ -395,7 +407,7 @@ def build_interactive_israel_map(
     for name, res in snapshots.items():
         color, show_default = palette.get(name, ("#111827", False))
         layer_title = (
-            f"{name} | Cov: {res.coverage_pct:.1f}% | Align: {res.advice_alignment:.2f} | "
+            f"{label} | {name} | Cov: {res.coverage_pct:.1f}% | Align: {res.advice_alignment:.2f} | "
             f"Gini: {res.equity_gini:.2f}"
         )
         fg = folium.FeatureGroup(name=layer_title, show=show_default)
@@ -437,10 +449,10 @@ def build_interactive_israel_map(
         'background: rgba(255,255,255,0.94); padding: 10px 14px; border-radius: 8px; '
         'border: 1px solid #CBD5E1; font-family: Arial, sans-serif; font-size: 12px; '
         'box-shadow: 0 2px 6px rgba(0,0,0,0.15);">'
-        '<b>LEG-Israel: Emergency Medical Station Allocation</b><br>'
+        f'<b>{label} · LEG-Israel</b><br>'
         f'Dataset: {instance.num_localities:,} localities ({int(instance.total_population):,} pop) | '
-        f'Budget b=15 | Radius R={instance.coverage_radius_km:g} km<br>'
-        'Toggle layers in top-right menu to compare Exact-ILP, Equity-ILP, and LEG.'
+        f'Budget b={budget} | Radius R={instance.coverage_radius_km:g} km<br>'
+        'Toggle available methods in the top-right menu.'
         '</div>'
     )
     m.get_root().html.add_child(folium.Element(title_html))

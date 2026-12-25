@@ -1,0 +1,45 @@
+{
+  "coverage_graph_sha256_by_km": {
+    "15": "52891ef3b894eb451bbc43d57b6dab195d94796808ce09160493749821ab3e83",
+    "25": "d8c23bdd270e58735495f51d6c93cad8222019cb546754f51f6ce41bfadb260a",
+    "8": "3f65466d78693e2cabf34692c41df9abb05f82897d448c191566841ac4a93361"
+  },
+  "decisions": {
+    "eligible": 1219,
+    "layer_510": 12,
+    "no_cbs_id": 15,
+    "only_2025": 18,
+    "unregistered": 1,
+    "workbook_460": 28,
+    "workbook_510": 7
+  },
+  "earth_radius_km": 6371.0088,
+  "existing_facilities": [],
+  "facility_model": "Greenfield. Each eligible locality is one demand point and one candidate.",
+  "graph_encoding": "Numeric ID order, id:comma-separated neighbor IDs, LF, inclusive radius and self.",
+  "ordered_ids_sha256": "344276fdb06154926bff126795b8cb9ed858f20d3c90fcbce4ae77bb8d4bebe5",
+  "reconciliation": {
+    "eligible": {
+      "ids": 1219,
+      "population": 10963973
+    },
+    "held": {
+      "ids": 81,
+      "population": 137394
+    },
+    "source": {
+      "ids": 1300,
+      "population": 11101367
+    }
+  },
+  "schema": 2,
+  "sha256": {
+    "district_totals.csv": "d5f4ba73ef0b9b79ee8c30463e5106a59717104731d6b9330124eff2381ad1e2",
+    "localities.csv": "50cf0749aef3d0fb14b53861474258e92241006da29ca59aab2eaed20fc44e85",
+    "population_ledger.csv": "31f59f5207c63b6142e3fa6ad7702907874fc28c081cf5f6647614d39de0dde3",
+    "source_manifest.json": "3ddf4df9b46a7af4953bc8185a15885b2e18172ed6c996a7a7cfcf50f68763dd"
+  },
+  "source_manifest_sha256": "3ddf4df9b46a7af4953bc8185a15885b2e18172ed6c996a7a7cfcf50f68763dd",
+  "status": "frozen",
+  "version": "s1-2024-v1"
+}

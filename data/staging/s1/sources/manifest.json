@@ -1,0 +1,82 @@
+{
+  "extract_sha256": "93b73e54a4fb5c28208ded988862d988855ad9689ce87daaf6a9772667d51f05",
+  "status": "S1 review input snapshots. No geographic approvals or overrides.",
+  "baseline": "7f2b80c03f3ee7ac6a5f0b261f73569b2827471f",
+  "archived": {
+    "raw/population_by_age.json": {
+      "sha256": "4658af133f82fb3fe897e8472198d51cfadb594447f40c5e1fb0de6bf5a75e42",
+      "resource_id": "64edd0ee-3d5d-43ce-8562-c336c24dbc1f",
+      "url": "https://data.gov.il/api/3/action/datastore_search?resource_id=64edd0ee-3d5d-43ce-8562-c336c24dbc1f",
+      "schema": "CKAN records, סמל_ישוב, שם_ישוב, סמל_נפה, סהכ and six גיל_* bins",
+      "license": "Not verified for archived snapshot",
+      "retrieved_utc": null,
+      "reference_date": null
+    },
+    "raw/localities.json": {
+      "sha256": "2f6919a153eb9f5c0187792fa3e161c68c22f47c2c83176237d6f35c5710039e",
+      "resource_id": "5c78e9fa-c2e2-4771-93ff-7f400a12f7ba",
+      "url": "https://data.gov.il/api/3/action/datastore_search?resource_id=5c78e9fa-c2e2-4771-93ff-7f400a12f7ba",
+      "schema": "CKAN records, סמל_ישוב, שם_ישוב, שם_ישוב_לועזי, סמל_נפה, שם_נפה",
+      "license": "Not verified for archived snapshot",
+      "retrieved_utc": null,
+      "reference_date": null
+    },
+    "raw/geonames_IL.zip": {
+      "sha256": "8aa080611c7646fc706f7eaba433c62a7f4b052db9e7c4977eaea4140c658933",
+      "resource_id": "IL.txt",
+      "url": "https://download.geonames.org/export/dump/IL.zip",
+      "schema": "GeoNames TSV, class P. ID, names, aliases, latitude, longitude, subtype, admin1 and population",
+      "license": "GeoNames CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+      "retrieved_utc": null,
+      "reference_date": null
+    },
+    "israel_localities.csv": {
+      "sha256": "39e1fcefb73682f4765adab1e2df23bab909246ccc08f384405e08f298e12706",
+      "resource_id": null,
+      "url": null,
+      "schema": "Legacy ID, district, lat, lon and population for comparison",
+      "license": "Not verified for archived snapshot",
+      "retrieved_utc": null,
+      "reference_date": null
+    }
+  },
+  "cbs": {
+    "Localities_2024.gdb.zip": {
+      "url": "https://www.cbs.gov.il/he/publications/doclib/2022/%D7%A7%D7%98%D7%9C%D7%95%D7%92/1.%20%D7%99%D7%99%D7%A9%D7%95%D7%91%D7%99%D7%9D%20%D7%95%D7%97%D7%9C%D7%95%D7%A7%D7%95%D7%AA%20%D7%92%D7%90%D7%95%D7%92%D7%A8%D7%A4%D7%99%D7%95%D7%AA/Localities_2024.gdb.zip",
+      "sha256": "52efdadcaaf8a94dc7c284b40568046bc2ec987bf6cd743ffaa8afb7d647bef1",
+      "retrieved_utc": "2026-12-24T14:38:53Z",
+      "reference_year": 2024,
+      "release_date": null,
+      "license": "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx",
+      "schema": "Localities_2024.gdb EPSG:2039 SETL_CODE HEB_NAME ENG_NAME X_COORD Y_COORD"
+    },
+    "readme_localities_2024.pdf": {
+      "url": "https://www.cbs.gov.il/he/publications/doclib/2022/%D7%A7%D7%98%D7%9C%D7%95%D7%92/1.%20%D7%99%D7%99%D7%A9%D7%95%D7%91%D7%99%D7%9D%20%D7%95%D7%97%D7%9C%D7%95%D7%A7%D7%95%D7%AA%20%D7%92%D7%90%D7%95%D7%92%D7%A8%D7%A4%D7%99%D7%95%D7%AA/readme_localities_2024.pdf",
+      "sha256": "156dec501b73754452996d67ab9d7f5f12026f187fc00753991c9dbada30cb6b",
+      "retrieved_utc": "2026-12-24T14:38:39Z",
+      "reference_year": 2024,
+      "release_date": null,
+      "license": "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx",
+      "schema": "Localities_2024 layer description and fields"
+    },
+    "bycode2024.xlsx": {
+      "url": "https://www.cbs.gov.il/he/publications/DocLib/2019/ishuvim/bycode2024.xlsx",
+      "sha256": "5c7fc1648eff672fc2466459a18890ec6858cdd673414a13d1fa62b60aca4484",
+      "retrieved_utc": "2026-12-24T14:38:53Z",
+      "reference_year": 2024,
+      "release_date": null,
+      "license": "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx",
+      "schema": "sheet1 A name, B code, D district, F subdistrict, S form, U coordinates, Y year"
+    },
+    "bycode2025.xlsx": {
+      "url": "https://www.cbs.gov.il/he/publications/DocLib/2019/ishuvim/bycode2025.xlsx",
+      "sha256": "f7b3409af6631baaf40020aa1530c3dab2bea73ffb49fc86877d9d32ef68ca8c",
+      "retrieved_utc": "2026-12-24T14:39:57Z",
+      "reference_year": 2025,
+      "release_date": null,
+      "license": "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx",
+      "schema": "sheet1 A name, B code, D district, F subdistrict, S form, U coordinates, Y year"
+    }
+  },
+  "projection": "proj=pipeline step inv proj=tmerc lat_0=31.7343936111111 lon_0=35.2045169444444 k=1.0000067 x_0=219529.584 y_0=626907.39 ellps=GRS80 step proj=push v_3 step proj=cart ellps=GRS80 step proj=helmert x=23.772 y=17.49 z=17.859 rx=0.3132 ry=1.85274 rz=-1.67299 s=-5.4262 convention=coordinate_frame step inv proj=cart ellps=WGS84 step proj=pop v_3 step proj=unitconvert xy_in=rad xy_out=deg"
+}

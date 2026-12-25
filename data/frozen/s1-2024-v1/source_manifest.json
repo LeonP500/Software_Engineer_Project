@@ -1,0 +1,278 @@
+{
+  "archive_evidence_sha256": {
+    "evidence/index2024.xlsx": "c824db9e541abb555172cee912296d0de9b0820e246bc7f4baebd211aaddc1dd",
+    "evidence/registry_metadata.json": "352612791b2513c62d3d5b5d14a600846046467ceab6bc43ee0b59ec9ec7741a",
+    "evidence/st02_15x.pdf": "4a447ce61a8eae45e04f309d556de8a774e85ca13572a94fa78c63c841cbc240"
+  },
+  "archived": {
+    "israel_localities.csv": {
+      "license": "Not verified for archived snapshot",
+      "reference_date": null,
+      "resource_id": null,
+      "retrieved_utc": null,
+      "schema": "Legacy ID, district, lat, lon and population for comparison",
+      "sha256": "39e1fcefb73682f4765adab1e2df23bab909246ccc08f384405e08f298e12706",
+      "url": null
+    },
+    "raw/geonames_IL.zip": {
+      "license": "GeoNames CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+      "reference_date": null,
+      "resource_id": "IL.txt",
+      "retrieved_utc": null,
+      "schema": "GeoNames TSV, class P. ID, names, aliases, latitude, longitude, subtype, admin1 and population",
+      "sha256": "8aa080611c7646fc706f7eaba433c62a7f4b052db9e7c4977eaea4140c658933",
+      "url": "https://download.geonames.org/export/dump/IL.zip"
+    },
+    "raw/localities.json": {
+      "license": "Not verified for archived snapshot",
+      "reference_date": null,
+      "resource_id": "5c78e9fa-c2e2-4771-93ff-7f400a12f7ba",
+      "retrieved_utc": null,
+      "schema": "CKAN records, סמל_ישוב, שם_ישוב, שם_ישוב_לועזי, סמל_נפה, שם_נפה",
+      "sha256": "2f6919a153eb9f5c0187792fa3e161c68c22f47c2c83176237d6f35c5710039e",
+      "url": "https://data.gov.il/api/3/action/datastore_search?resource_id=5c78e9fa-c2e2-4771-93ff-7f400a12f7ba"
+    },
+    "raw/population_by_age.json": {
+      "license": "Not verified for archived snapshot",
+      "reference_date": null,
+      "resource_id": "64edd0ee-3d5d-43ce-8562-c336c24dbc1f",
+      "retrieved_utc": null,
+      "schema": "CKAN records, סמל_ישוב, שם_ישוב, סמל_נפה, סהכ and six גיל_* bins",
+      "sha256": "4658af133f82fb3fe897e8472198d51cfadb594447f40c5e1fb0de6bf5a75e42",
+      "url": "https://data.gov.il/api/3/action/datastore_search?resource_id=64edd0ee-3d5d-43ce-8562-c336c24dbc1f"
+    }
+  },
+  "baseline": "7f2b80c03f3ee7ac6a5f0b261f73569b2827471f",
+  "cbs": {
+    "Localities_2024.gdb.zip": {
+      "license": "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx",
+      "reference_year": 2024,
+      "release_date": null,
+      "retrieved_utc": "2026-12-24T14:38:53Z",
+      "schema": "Localities_2024.gdb EPSG:2039 SETL_CODE HEB_NAME ENG_NAME X_COORD Y_COORD",
+      "sha256": "52efdadcaaf8a94dc7c284b40568046bc2ec987bf6cd743ffaa8afb7d647bef1",
+      "url": "https://www.cbs.gov.il/he/publications/doclib/2022/%D7%A7%D7%98%D7%9C%D7%95%D7%92/1.%20%D7%99%D7%99%D7%A9%D7%95%D7%91%D7%99%D7%9D%20%D7%95%D7%97%D7%9C%D7%95%D7%A7%D7%95%D7%AA%20%D7%92%D7%90%D7%95%D7%92%D7%A8%D7%A4%D7%99%D7%95%D7%AA/Localities_2024.gdb.zip"
+    },
+    "bycode2024.xlsx": {
+      "license": "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx",
+      "reference_year": 2024,
+      "release_date": null,
+      "retrieved_utc": "2026-12-24T14:38:53Z",
+      "schema": "sheet1 A name, B code, D district, F subdistrict, S form, U coordinates, Y year",
+      "sha256": "5c7fc1648eff672fc2466459a18890ec6858cdd673414a13d1fa62b60aca4484",
+      "url": "https://www.cbs.gov.il/he/publications/DocLib/2019/ishuvim/bycode2024.xlsx"
+    },
+    "bycode2025.xlsx": {
+      "license": "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx",
+      "reference_year": 2025,
+      "release_date": null,
+      "retrieved_utc": "2026-12-24T14:39:57Z",
+      "schema": "sheet1 A name, B code, D district, F subdistrict, S form, U coordinates, Y year",
+      "sha256": "f7b3409af6631baaf40020aa1530c3dab2bea73ffb49fc86877d9d32ef68ca8c",
+      "url": "https://www.cbs.gov.il/he/publications/DocLib/2019/ishuvim/bycode2025.xlsx"
+    },
+    "readme_localities_2024.pdf": {
+      "license": "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx",
+      "reference_year": 2024,
+      "release_date": null,
+      "retrieved_utc": "2026-12-24T14:38:39Z",
+      "schema": "Localities_2024 layer description and fields",
+      "sha256": "156dec501b73754452996d67ab9d7f5f12026f187fc00753991c9dbada30cb6b",
+      "url": "https://www.cbs.gov.il/he/publications/doclib/2022/%D7%A7%D7%98%D7%9C%D7%95%D7%92/1.%20%D7%99%D7%99%D7%A9%D7%95%D7%91%D7%99%D7%9D%20%D7%95%D7%97%D7%9C%D7%95%D7%A7%D7%95%D7%AA%20%D7%92%D7%90%D7%95%D7%92%D7%A8%D7%A4%D7%99%D7%95%D7%AA/readme_localities_2024.pdf"
+    }
+  },
+  "classification": {
+    "codebook": "https://www.cbs.gov.il/he/publications/DocLib/2019/ishuvim/index2024.xlsx",
+    "codebook_sheet": 8,
+    "rule": "Require a reviewed layer point, positive registry weight and a 2024 statistical type.",
+    "statistical_types": [
+      "120",
+      "130",
+      "140",
+      "150",
+      "160",
+      "170",
+      "180",
+      "190",
+      "191",
+      "192",
+      "193",
+      "250",
+      "260",
+      "270",
+      "280",
+      "290",
+      "310",
+      "320",
+      "330",
+      "340",
+      "350",
+      "370",
+      "440",
+      "450"
+    ],
+    "type_column": "S",
+    "workbook": "bycode2024.xlsx",
+    "year": 2024
+  },
+  "inputs": {
+    "data/israel_localities.csv": "39e1fcefb73682f4765adab1e2df23bab909246ccc08f384405e08f298e12706",
+    "data/raw/geonames_IL.zip": "8aa080611c7646fc706f7eaba433c62a7f4b052db9e7c4977eaea4140c658933",
+    "data/raw/localities.json": "2f6919a153eb9f5c0187792fa3e161c68c22f47c2c83176237d6f35c5710039e",
+    "data/raw/population_by_age.json": "4658af133f82fb3fe897e8472198d51cfadb594447f40c5e1fb0de6bf5a75e42",
+    "data/staging/s1/review/manifest.json": "f629dff11fb366f21ee83bc973d8932d8889dcd6fef93caa4758d06a4abd7a5e",
+    "data/staging/s1/sources/cbs_points.csv": "93b73e54a4fb5c28208ded988862d988855ad9689ce87daaf6a9772667d51f05",
+    "data/staging/s1/sources/manifest.json": "648f156eed6e7010e15872c11bd5b701b0855c81151f07fdfeca53fe30978735",
+    "docs/quality-audit/S1_CBS_REVIEW.zip": "ec2cdeda84aae19dc0f558098a1339f8c4a1ad987997729c23530d95fe9141ac"
+  },
+  "limitations": [
+    "Registration includes people abroad. The demographic observation date is unknown.",
+    "Resource modification dates do not establish population vintage or original download time.",
+    "No specific age-table license was established. Locality metadata says other-open.",
+    "Original retrieval terms are unverified. See the registry terms and evidence before reuse.",
+    "Held people are outside both roles. See district_totals.csv for regional differences."
+  ],
+  "projection": "proj=pipeline step inv proj=tmerc lat_0=31.7343936111111 lon_0=35.2045169444444 k=1.0000067 x_0=219529.584 y_0=626907.39 ellps=GRS80 step proj=push v_3 step proj=cart ellps=GRS80 step proj=helmert x=23.772 y=17.49 z=17.859 rx=0.3132 ry=1.85274 rz=-1.67299 s=-5.4262 convention=coordinate_frame step inv proj=cart ellps=WGS84 step proj=pop v_3 step proj=unitconvert xy_in=rad xy_out=deg",
+  "registry_metadata": {
+    "observed_as_of": null,
+    "original_retrieval_time": null,
+    "publisher": "Population and Immigration Authority, Israel",
+    "records_serialization": "json.dumps(records, ensure_ascii=False, indent=2).encode(\"utf-8\")",
+    "resources": {
+      "raw/localities.json": {
+        "archived_and_reproduced_sha256": "2f6919a153eb9f5c0187792fa3e161c68c22f47c2c83176237d6f35c5710039e",
+        "fields": [
+          "_id",
+          "סמל_ישוב",
+          "שם_ישוב",
+          "שם_ישוב_לועזי",
+          "סמל_נפה",
+          "שם_נפה",
+          "סמל_לשכת_מנא",
+          "לשכה",
+          "סמל_מועצה_איזורית",
+          "שם_מועצה"
+        ],
+        "package": {
+          "extras": [
+            {
+              "key": "Frequency",
+              "value": "Week"
+            },
+            {
+              "key": "Update",
+              "value": "Automat"
+            }
+          ],
+          "id": "3fc54b81-25b3-4ac7-87db-248c3e1602de",
+          "isopen": true,
+          "license_id": "other-open",
+          "license_title": "Other (Open)",
+          "name": "citiesandsettelments",
+          "title": "רשימת ישובים בישראל",
+          "version": null
+        },
+        "resource": {
+          "Frequency": "Week",
+          "description": null,
+          "hash": "c4f4759e6b5e2cdeeafae90257472b64",
+          "how_update": "Automat",
+          "id": "5c78e9fa-c2e2-4771-93ff-7f400a12f7ba",
+          "last_modified": "2026-12-20T01:30:23.613044",
+          "metadata_modified": "2026-12-20T01:30:27.475977",
+          "name": "רשימת ישובים בישראל - מתעדכן",
+          "package_id": "3fc54b81-25b3-4ac7-87db-248c3e1602de",
+          "size": 80388,
+          "url": "https://e.data.gov.il/dataset/3fc54b81-25b3-4ac7-87db-248c3e1602de/resource/5c78e9fa-c2e2-4771-93ff-7f400a12f7ba/download/5c78e9fa-c2e2-4771-93ff-7f400a12f7ba__2026_12_20_03_30_4_262.csv"
+        },
+        "rows": 1331,
+        "urls": {
+          "https://data.gov.il/api/3/action/datastore_search?resource_id=5c78e9fa-c2e2-4771-93ff-7f400a12f7ba&limit=2000&offset=0": {
+            "accessed_utc": "2026-12-24T15:34:37Z",
+            "response_sha256": "32abf1f4b768e0e3923129a59fd6e6a1b3563d654ab8399d4a92f8517b0a572e"
+          },
+          "https://data.gov.il/api/3/action/package_show?id=3fc54b81-25b3-4ac7-87db-248c3e1602de": {
+            "accessed_utc": "2026-12-24T15:34:37Z",
+            "response_sha256": "a30312c5c886cb292e001253abe20bd8d0c1864c74621a3bc17e672b1e0d23fb"
+          },
+          "https://data.gov.il/api/3/action/resource_show?id=5c78e9fa-c2e2-4771-93ff-7f400a12f7ba": {
+            "accessed_utc": "2026-12-24T15:34:21Z",
+            "response_sha256": "a5658649cf2f94e0f10ab5cd2a4114d6ef6b872206f9f7418a3701c15908e9be"
+          }
+        }
+      },
+      "raw/population_by_age.json": {
+        "archived_and_reproduced_sha256": "4658af133f82fb3fe897e8472198d51cfadb594447f40c5e1fb0de6bf5a75e42",
+        "fields": [
+          "_id",
+          "סמל_ישוב",
+          "שם_ישוב",
+          "סמל_נפה",
+          "נפה",
+          "קוד_לשכת_מנא",
+          "לשכת_מנא",
+          "קוד_מועצה_אזורית",
+          "מועצה_אזורית",
+          "סהכ",
+          "גיל_0_5",
+          "גיל_6_18",
+          "גיל_19_45",
+          "גיל_46_55",
+          "גיל_56_64",
+          "גיל_65_פלוס"
+        ],
+        "package": {
+          "extras": [
+            {
+              "key": "Frequency",
+              "value": "Week"
+            },
+            {
+              "key": "Update",
+              "value": "Automat"
+            }
+          ],
+          "id": "00172ee8-4433-4d5d-8fd4-11f0f08ce5c4",
+          "isopen": false,
+          "license_id": "",
+          "license_title": "",
+          "name": "residents_in_israel_by_communities_and_age_groups",
+          "title": "תושבים בישראל לפי ישובים וקבוצות גיל",
+          "version": null
+        },
+        "resource": {
+          "Frequency": "Week",
+          "description": null,
+          "hash": "24cf25dca94004095ad2eaf0fd3d6d53",
+          "how_update": "Automat",
+          "id": "64edd0ee-3d5d-43ce-8562-c336c24dbc1f",
+          "last_modified": "2026-12-20T01:30:24.990354",
+          "metadata_modified": "2026-12-20T01:30:29.273650",
+          "name": "תושבים בישראל לפי ישובים וקבוצות גיל - מתעדכן",
+          "package_id": "00172ee8-4433-4d5d-8fd4-11f0f08ce5c4",
+          "size": 108450,
+          "url": "https://e.data.gov.il/dataset/00172ee8-4433-4d5d-8fd4-11f0f08ce5c4/resource/64edd0ee-3d5d-43ce-8562-c336c24dbc1f/download/64edd0ee-3d5d-43ce-8562-c336c24dbc1f__2026_12_20_03_30_4_262.csv"
+        },
+        "rows": 1300,
+        "urls": {
+          "https://data.gov.il/api/3/action/datastore_search?resource_id=64edd0ee-3d5d-43ce-8562-c336c24dbc1f&limit=2000&offset=0": {
+            "accessed_utc": "2026-12-24T15:34:37Z",
+            "response_sha256": "b7e34c691a05b0e07a5dbfd37c21943bb648e43f08bd703cb18f164534af0b4b"
+          },
+          "https://data.gov.il/api/3/action/package_show?id=00172ee8-4433-4d5d-8fd4-11f0f08ce5c4": {
+            "accessed_utc": "2026-12-24T15:34:37Z",
+            "response_sha256": "f032911e325f9a5b023c52e81c437fa76e3037c62dc6c5c88678baaf9df8a8b3"
+          },
+          "https://data.gov.il/api/3/action/resource_show?id=64edd0ee-3d5d-43ce-8562-c336c24dbc1f": {
+            "accessed_utc": "2026-12-24T15:34:21Z",
+            "response_sha256": "27ffce212aa73d83adf750322199b5bf121e29b6681d525b1ab16619ac9e29c1"
+          }
+        }
+      }
+    },
+    "scope": "Selected public CKAN fields, with hashes of complete responses. The response payloads are not redistributed.",
+    "terms": "https://data.gov.il/he/terms-of-use",
+    "terms_page_update": "2025-08-30"
+  },
+  "version": "s1-2024-v1"
+}

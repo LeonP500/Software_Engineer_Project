@@ -1,13 +1,7 @@
-"""Integer Linear Programming (ILP) baselines using SciPy HiGHS MILP solver.
-
-Implements two baselines:
-1. Exact Maximum Coverage ILP (computes true OPT_b for Theorem 4.1 validation).
-2. Equity-Weighted Scalarized ILP (classic multi-objective baseline from Section 2.2
-   with periphery/elderly weights and hard min-1-per-district constraints).
-"""
-
+"""HiGHS coverage models with explicit termination evidence for the static benchmark."""
 from __future__ import annotations
 
+import math
 import time
 
 import numpy as np
@@ -15,229 +9,174 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import lil_matrix
 
 from src.evaluator import (
-    compute_advice_alignment,
-    compute_coverage,
-    compute_covered_indices,
-    compute_district_allocation,
-    compute_equity_gini,
+    compute_advice_alignment, compute_coverage, compute_district_allocation, compute_equity_gini,
 )
-from src.models import AllocationResult, ProblemInstance
-from src.validator import validate_allocation
+from src.models import AllocationResult, ProblemInstance, SolverEvidence
+from src.solvers.greedy import nonnegative_count
+from src.validator import problem_id, validate_allocation
+
+TOL = 1e-6  # Absolute feasibility tolerance in solver units, never relative to population.
 
 
-def _build_and_solve_milp(
-    instance: ProblemInstance,
-    budget: int,
-    node_objective_weights: np.ndarray,
-    min_per_district: dict[str, int] | None = None,
-    max_per_district: dict[str, int] | None = None,
-    time_limit_sec: float = 30.0,
-) -> tuple[list[int], bool, str]:
-    """Solve Maximum Coverage ILP over variables [x_0..x_{n-1}, y_0..y_{n-1}]."""
+def equity_weights(instance: ProblemInstance, periphery_boost=2.0, elderly_boost=3.0) -> np.ndarray:
+    """Each elderly resident already contributes one unit to P."""
+    if any(isinstance(x, bool) or not math.isfinite(x) or x < 0
+           for x in (periphery_boost, elderly_boost)):
+        raise ValueError("Expected finite nonnegative policy weights")
+    if any(not 0 <= loc.elderly_65plus <= loc.population for loc in instance.localities):
+        raise ValueError("Invalid age count")
+    return np.array([
+        (loc.population + (elderly_boost - 1) * loc.elderly_65plus)
+        * (periphery_boost if loc.district in ("North", "South") else 1)
+        for loc in instance.localities
+    ], dtype=float)
+
+
+def _finite(value):
+    if isinstance(value, (float, int, np.number)) and not isinstance(value, bool) and math.isfinite(value):
+        return float(value)
+    return None
+
+
+def _build_and_solve_milp(instance, budget, weights, method, params, limit):
+    """Maximize covered demand weight. Binary x selects sites, continuous y marks coverage."""
     n = instance.num_localities
-    available = n - len(instance.existing_facilities)
-    eff_budget = min(max(0, budget), available)
-    if eff_budget == 0 or n == 0:
-        return [], True, "trivial_zero_budget"
+    minimum = params.get("min_one_per_district", False)
+    identity = problem_id(instance, budget, method, params)
+    if minimum and (budget < instance.num_districts or any(
+        not instance.district_to_indices[d] for d in instance.districts
+    )):
+        return [], SolverEvidence("infeasible", None, False, "Mandatory district minimum infeasible",
+                                  False, None, None, None, limit, identity)
+    if budget == 0:
+        return [], SolverEvidence("certified_optimal", None, True, "Empty selection by cardinality",
+                                  True, 0., 0., 0., limit, identity)
 
-    # Build reverse coverage map: for each locality i, which facilities j cover i?
-    covered_by: list[list[int]] = [[] for _ in range(n)]
-    for j in range(n):
-        if j in instance.existing_facilities:
-            continue
-        for i in instance.coverage_sets[j]:
-            covered_by[i].append(j)
-
-    already_covered = compute_covered_indices(instance, [])
-
-    # Decision vector z = [x_0..x_{n-1}, y_0..y_{n-1}] of length 2n
-    # Minimize c^T z  <=>  Maximize sum_i node_objective_weights[i] * y_i
-    c = np.zeros(2 * n, dtype=float)
+    # sum(x) = budget, y_i <= sum(x_j for j covering i), optional district lower bounds.
+    size = 1 + n + (instance.num_districts if minimum else 0)
+    matrix = lil_matrix((size, 2*n), dtype=float)
+    lower, upper = np.full(size, -np.inf), np.full(size, np.inf)
+    matrix[0, :n] = 1
+    lower[0] = upper[0] = budget
     for i in range(n):
-        if i not in already_covered:
-            c[n + i] = -float(node_objective_weights[i])
+        matrix[1+i, n+i] = 1
+        upper[1+i] = 0
+    for j, neighbors in enumerate(instance.coverage_sets):
+        for i in neighbors:
+            matrix[1+i, j] = -1
+    if minimum:
+        for row, district in enumerate(instance.districts, n+1):
+            matrix[row, instance.district_to_indices[district]] = 1
+            lower[row] = 1
+    matrix = matrix.tocsc()
+    try:
+        raw = milp(
+            c=np.r_[np.zeros(n), -weights], integrality=np.r_[np.ones(n), np.zeros(n)],
+            bounds=Bounds(np.zeros(2*n), np.ones(2*n)),
+            constraints=LinearConstraint(matrix, lower, upper),
+            options={"time_limit": limit, "mip_rel_gap": 0.0},
+        )
+    except Exception as exc:
+        return [], SolverEvidence("failed", None, False, f"HiGHS exception: {type(exc).__name__}",
+                                  False, None, None, None, limit, identity)
 
-    # Variable bounds
-    lb = np.zeros(2 * n, dtype=float)
-    ub = np.ones(2 * n, dtype=float)
-    for j in instance.existing_facilities:
-        ub[j] = 0.0
+    status = getattr(raw, "status", None)
+    success = getattr(raw, "success", False) is True
+    msg = str(getattr(raw, "message", "Missing solver message"))
+    # scipy minimizes the negative objective. Negate BOTH reported bounds.
+    fun = _finite(getattr(raw, "fun", None))
+    dual = _finite(getattr(raw, "mip_dual_bound", None))
+    objective = -fun if fun is not None else None
+    bound = -dual if dual is not None else None
+    gap = _finite(getattr(raw, "mip_gap", None))
+    try:
+        x = np.asarray(getattr(raw, "x", None))
+        if x.dtype.kind not in "fiu":
+            x = np.empty(0)
+    except (TypeError, ValueError, OverflowError):
+        x = np.empty(0)
+    feasible = False
+    chosen = []
+    if x.shape == (2*n,) and np.isfinite(x).all():
+        activity = matrix @ x
+        feasible = bool(
+            (x >= -TOL).all() and (x <= 1 + TOL).all()
+            and (np.abs(x[:n] - np.rint(x[:n])) <= TOL).all()
+            and (activity >= lower - TOL).all() and (activity <= upper + TOL).all()
+        )
+        if feasible:
+            chosen = np.flatnonzero(x[:n] > .5).tolist()
 
-    # Integrality: x_j binary (1), y_i can be continuous in [0, 1] since upper bounded by binary sum & maximized!
-    # Keeping y_i continuous makes HiGHS solve 1082-locality instances in milliseconds while remaining 100% exact!
-    integrality = np.zeros(2 * n, dtype=int)
-    integrality[:n] = 1
+    covered = set().union(*(instance.coverage_sets[i] for i in chosen))
+    achieved = math.fsum(weights[i] for i in covered)
+    consistent = (feasible and objective is not None and abs(objective - achieved) <= TOL
+                  and abs(objective - float(weights @ x[n:])) <= TOL)
+    if type(status) is not int:
+        state = "failed"
+    elif status == 2 and not feasible:
+        state = "infeasible"
+    elif status == 1 and "time" in msg.lower():
+        state = "timed_out"
+    elif status == 0 and success and consistent and bound is not None and gap == 0 and (
+        abs(bound - objective) <= TOL
+    ):
+        state = "certified_optimal"
+    elif status in (0, 1) and consistent:
+        state = "feasible_uncertified"
+    else:
+        state = "failed"
+    return chosen, SolverEvidence(state, status, success, msg, feasible, objective, bound, gap, limit, identity)
 
-    # Constraints:
-    # Row 0: sum_j x_j == eff_budget (or <= eff_budget)
-    # Rows 1..n: y_i - sum_{j in covered_by[i]} x_j <= 0
-    # Optional district min/max rows
-    extra_rows = (len(min_per_district) if min_per_district else 0) + (
-        len(max_per_district) if max_per_district else 0
+
+def _run(instance, budget, method, weights, limit, params, reference=None):
+    budget = nonnegative_count(budget, "budget")
+    if _finite(limit) is None or limit <= 0:
+        raise ValueError("Time limit must be positive and finite")
+    if instance.existing_facilities:
+        raise ValueError("S3 supports only greenfield ILPs")
+    if weights.shape != (instance.num_localities,) or not np.isfinite(weights).all() or (weights < 0).any():
+        raise ValueError("Invalid ILP weights")
+    effective = min(budget, instance.num_localities)
+    start = time.perf_counter()
+    selected, solver = _build_and_solve_milp(
+        instance, effective, weights, method, params, limit
     )
-    num_rows = 1 + n + extra_rows
-    A = lil_matrix((num_rows, 2 * n), dtype=float)
-    row_lb = np.full(num_rows, -np.inf, dtype=float)
-    row_ub = np.zeros(num_rows, dtype=float)
-
-    # Budget constraint: exact eff_budget
-    for j in range(n):
-        if j not in instance.existing_facilities:
-            A[0, j] = 1.0
-    row_lb[0] = float(eff_budget)
-    row_ub[0] = float(eff_budget)
-
-    # Coverage constraints: y_i - sum_{j covers i} x_j <= 0
-    for i in range(n):
-        row = 1 + i
-        A[row, n + i] = 1.0
-        for j in covered_by[i]:
-            A[row, j] = -1.0
-        row_ub[row] = 0.0
-
-    # Optional district constraints
-    cur_row = 1 + n
-    if min_per_district:
-        for d, min_cnt in min_per_district.items():
-            idxs = [j for j in instance.district_to_indices.get(d, []) if j not in instance.existing_facilities]
-            for j in idxs:
-                A[cur_row, j] = 1.0
-            row_lb[cur_row] = float(min(min_cnt, len(idxs)))
-            row_ub[cur_row] = np.inf
-            cur_row += 1
-
-    if max_per_district:
-        for d, max_cnt in max_per_district.items():
-            idxs = [j for j in instance.district_to_indices.get(d, []) if j not in instance.existing_facilities]
-            for j in idxs:
-                A[cur_row, j] = 1.0
-            row_lb[cur_row] = 0.0
-            row_ub[cur_row] = float(max_cnt)
-            cur_row += 1
-
-    res = milp(
-        c=c,
-        integrality=integrality,
-        bounds=Bounds(lb, ub),
-        constraints=LinearConstraint(A.tocsc(), row_lb, row_ub),
-        options={"time_limit": time_limit_sec},
-    )
-
-    if res.x is None:
-        return [], False, f"MILP failed: {res.message}"
-
-    selected = [j for j in range(n) if res.x[j] > 0.5]
-    return selected, bool(res.success), str(res.message)
-
-
-def run_exact_ilp(
-    instance: ProblemInstance,
-    budget: int,
-    time_limit_sec: float = 30.0,
-) -> AllocationResult:
-    """Exact Maximum Coverage ILP baseline (finds true OPT_b)."""
-    t0 = time.perf_counter()
-    selected, ok, msg = _build_and_solve_milp(
-        instance,
-        budget,
-        node_objective_weights=instance.weights,
-        time_limit_sec=time_limit_sec,
-    )
-    runtime = time.perf_counter() - t0
-
+    runtime = time.perf_counter() - start
     cov = compute_coverage(instance, selected)
-    cov_pct = (100.0 * cov / instance.total_population) if instance.total_population > 0 else 0.0
-    align, breakdown = compute_advice_alignment(instance, selected, budget)
-    h = compute_district_allocation(instance, selected)
-    gini = compute_equity_gini(instance, selected)
-
+    alignment, breakdown = compute_advice_alignment(instance, selected, effective)
     result = AllocationResult(
-        method="Exact-ILP",
-        selected_indices=selected,
-        district_allocation=h,
-        coverage=cov,
-        coverage_pct=cov_pct,
-        advice_alignment=align,
-        advice_breakdown=breakdown,
-        equity_gini=gini,
-        runtime_sec=runtime,
-        params={"budget": budget, "solver": "HiGHS-MILP", "time_limit_sec": time_limit_sec},
-        notes=msg,
+        method=method, selected_indices=selected,
+        district_allocation=compute_district_allocation(instance, selected),
+        coverage=cov, coverage_pct=100*cov/instance.total_population if instance.total_population else 0.,
+        advice_alignment=alignment, advice_breakdown=breakdown,
+        equity_gini=compute_equity_gini(instance, selected), runtime_sec=runtime,
+        params={**params, "budget": budget, "effective_budget": effective,
+                "solver": "HiGHS-MILP", "time_limit_sec": limit},
+        solver=solver, notes=solver.message,
     )
-    validate_allocation(instance, result, budget)
-    if not ok:
-        result.validation_passed = False
-        result.validation_errors.append(f"ILP solver status: {msg}")
+    validate_allocation(instance, result, budget, opt_coverage=reference)
     return result
+
+
+def run_exact_ilp(instance: ProblemInstance, budget: int, time_limit_sec: float = 30.) -> AllocationResult:
+    """Only a validated zero-gap certificate exposes result.optimum."""
+    return _run(instance, budget, "Exact-ILP", instance.weights, time_limit_sec, {})
 
 
 def run_equity_weighted_ilp(
     instance: ProblemInstance,
     budget: int,
-    periphery_boost: float = 2.0,
-    elderly_boost: float = 3.0,
-    enforce_min_one_per_district: bool = True,
-    opt_coverage: float | None = None,
-    time_limit_sec: float = 30.0,
+    periphery_boost: float = 2.,
+    elderly_boost: float = 3.,
+    enforce_min_one_per_district: bool = False,
+    opt_coverage: AllocationResult | float | None = None,
+    time_limit_sec: float = 30.,
 ) -> AllocationResult:
-    """Classical Multi-Objective Scalarized ILP baseline (Remark 1 in paper).
-
-    Demonstrates the classical weighted-scalarization alternative: boosts weights
-    for periphery districts (North, South) and elderly residents (65+), and optionally
-    enforces >= 1 facility per district (when budget >= num_districts).
-    """
-    t0 = time.perf_counter()
-    weighted = np.array(
-        [
-            (
-                loc.population
-                + elderly_boost * loc.elderly_65plus
-            )
-            * (periphery_boost if loc.district in ("North", "South") else 1.0)
-            for loc in instance.localities
-        ],
-        dtype=float,
-    )
-
-    min_per_d: dict[str, int] | None = None
-    if enforce_min_one_per_district and budget >= instance.num_districts:
-        min_per_d = {d: 1 for d in instance.districts if len(instance.district_to_indices[d]) > 0}
-
-    selected, ok, msg = _build_and_solve_milp(
-        instance,
-        budget,
-        node_objective_weights=weighted,
-        min_per_district=min_per_d,
-        time_limit_sec=time_limit_sec,
-    )
-    runtime = time.perf_counter() - t0
-
-    cov = compute_coverage(instance, selected)
-    cov_pct = (100.0 * cov / instance.total_population) if instance.total_population > 0 else 0.0
-    align, breakdown = compute_advice_alignment(instance, selected, budget)
-    h = compute_district_allocation(instance, selected)
-    gini = compute_equity_gini(instance, selected)
-
-    result = AllocationResult(
-        method="Equity-ILP",
-        selected_indices=selected,
-        district_allocation=h,
-        coverage=cov,
-        coverage_pct=cov_pct,
-        advice_alignment=align,
-        advice_breakdown=breakdown,
-        equity_gini=gini,
-        runtime_sec=runtime,
-        params={
-            "budget": budget,
-            "periphery_boost": periphery_boost,
-            "elderly_boost": elderly_boost,
-            "min_one_per_district": enforce_min_one_per_district,
-        },
-        notes=msg,
-    )
-    validate_allocation(instance, result, budget, opt_coverage=opt_coverage)
-    if not ok:
-        result.validation_passed = False
-        result.validation_errors.append(f"Equity-ILP solver status: {msg}")
-    return result
+    """Weighted coverage on the primary feasible set, or a distinct minimum-one policy."""
+    if type(enforce_min_one_per_district) is not bool:
+        raise ValueError("District minimum policy must be Boolean")
+    weights = equity_weights(instance, periphery_boost, elderly_boost)
+    method = "Equity-ILP-Min1" if enforce_min_one_per_district else "Equity-ILP"
+    params = {"periphery_boost": periphery_boost, "elderly_boost": elderly_boost,
+              "min_one_per_district": enforce_min_one_per_district}
+    return _run(instance, budget, method, weights, time_limit_sec, params, opt_coverage)

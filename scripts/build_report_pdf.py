@@ -15,6 +15,7 @@ Section page budgets (per course guidelines):
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -99,6 +100,10 @@ class ReportPDF(FPDF):
 
 
 def main() -> None:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from src.publication import require_live_template
+    require_live_template(RESULTS_DIR)
     summary_path = RESULTS_DIR / "experiment_summary.csv"
     config_path = RESULTS_DIR / "experiment_config.json"
     if not summary_path.exists() or not config_path.exists():

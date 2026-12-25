@@ -1,0 +1,20 @@
+{
+  "coverage_graph_sha256_by_km": {
+    "15": "27bcdfbc65133730c1e021e7338dd26693f05c54ab82b08c2c6c288d8a7eab86",
+    "25": "4b72128735e18489921ba1746ba7408328a6e40f03aa4b65f784cea6e0e74248",
+    "8": "7f65d00c8ecc7140e25fbc8814d48ddcafdee036d73270f1e09822db1f1c3bb2"
+  },
+  "earth_radius_km": 6371.0088,
+  "existing_facilities": [],
+  "ordered_ids_sha256": "daa2a270ba32ab90eb0a8697057a152b500fe454822cdd5a4453309e20d43cad",
+  "schema": 1,
+  "sha256": {
+    "alias_evidence.csv": "6213e8b0974db4e9ce78a3832087d997c6b9b3003b23ed7d9a4a47c5d143a3c1",
+    "distribution.svg": "f38bf098da16e7d9f6c005f7d1d201c529939abdfaba71e66bc80181dd9bfcf3",
+    "district_totals.csv": "f58c9b1db54052e1d5026ed93da2b09a2095a5d3ad005f347799f571b1dbd83a",
+    "localities.csv": "e89911986c6de5bd56a8e798bcf12c19c1c282ecf1e5d1a16ed41f57684935d7",
+    "population_ledger.csv": "ee6cff6fda9a04205ed3bf43d61a966abe1f72727b5f02db4eb661f96fc4e3c7"
+  },
+  "source_manifest_sha256": "648f156eed6e7010e15872c11bd5b701b0855c81151f07fdfeca53fe30978735",
+  "status": "review_only"
+}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import random
@@ -10,12 +11,14 @@ import time
 from abc import ABC, abstractmethod
 from typing import Any
 
-from dotenv import load_dotenv
 
 from src.evaluator import compute_advice_alignment, evaluate_single_advice
 from src.models import ProblemInstance
 
-load_dotenv()
+
+
+class ProposalError(ValueError):
+    """Safe local reason for rejecting an allocation without logging provider text."""
 
 
 def repair_district_allocation(
@@ -32,60 +35,82 @@ def repair_district_allocation(
     'To maintain stability, we restrict the LLM to modify the districts of at most
     two facilities per iteration.'
     """
+    keys = set(districts)
+    if len(keys) != len(districts) or type(budget) is not int or budget < 0:
+        raise ProposalError("Invalid districts or effective budget")
+    if type(max_step_moves) is not int or not 0 <= max_step_moves <= 2:
+        raise ProposalError("Move limit must be an integer in [0, 2]")
+    for label, vector in (("proposal", proposed), ("previous allocation", prev_allocation),
+                          ("capacities", capacities)):
+        if (not isinstance(vector, dict) or set(vector) != keys
+                or any(type(count) is not int for count in vector.values())):
+            raise ProposalError(f"Invalid {label}: expected one integer per district")
+    if budget > sum(capacities.values()):
+        raise ProposalError("Insufficient capacity for district allocation")
+    if sum(prev_allocation.values()) != budget or any(
+        not 0 <= prev_allocation[d] <= capacities[d] for d in districts
+    ):
+        raise ProposalError("Previous realized allocation is infeasible")
+
     notes: list[str] = []
-    clean = {d: max(0, min(capacities.get(d, budget), int(round(proposed.get(d, 0))))) for d in districts}
+    clean = {d: max(0, min(capacities[d], proposed[d])) for d in districts}
+    if clean != proposed:
+        notes.append("Clipped proposed counts to district capacities.")
 
     # 1. Fix total sum to match budget
     diff = budget - sum(clean.values())
     if diff != 0:
         notes.append(f"Adjusted proposed sum by {diff:+d} to match budget={budget}.")
     while diff > 0:
-        elig = [d for d in districts if clean[d] < capacities.get(d, budget)]
+        elig = [d for d in districts if clean[d] < capacities[d]]
         if not elig:
-            break
+            raise ProposalError("No district has spare capacity")
         # Add to district that was closest to proposed or has largest spare capacity
-        d_add = max(elig, key=lambda d: capacities.get(d, budget) - clean[d])
+        d_add = max(elig, key=lambda d: capacities[d] - clean[d])
         clean[d_add] += 1
         diff -= 1
     while diff < 0:
         elig = [d for d in districts if clean[d] > 0]
         if not elig:
-            break
+            raise ProposalError("Cannot reduce proposed allocation")
         d_sub = max(elig, key=lambda d: clean[d])
         clean[d_sub] -= 1
         diff += 1
 
     # 2. Enforce at most `max_step_moves` facility transfers from prev_allocation
-    if max_step_moves is not None and sum(prev_allocation.values()) == budget:
-        deltas = {d: clean[d] - prev_allocation.get(d, 0) for d in districts}
-        total_moved = sum(v for v in deltas.values() if v > 0)
-        if total_moved > max_step_moves:
-            notes.append(
-                f"Clamped LLM move size from {total_moved} to {max_step_moves} for stability."
-            )
-            clamped = dict(prev_allocation)
-            pos_list = [d for d in districts for _ in range(max(0, deltas[d]))]
-            neg_list = [d for d in districts for _ in range(max(0, -deltas[d]))]
-            for d_in, d_out in zip(pos_list[:max_step_moves], neg_list[:max_step_moves]):
-                if clamped[d_out] > 0 and clamped[d_in] < capacities.get(d_in, budget):
-                    clamped[d_out] -= 1
-                    clamped[d_in] += 1
-            clean = clamped
-
+    deltas = {d: clean[d] - prev_allocation[d] for d in districts}
+    total_moved = sum(max(0, v) for v in deltas.values())
+    if total_moved > max_step_moves:
+        notes.append(f"Clamped LLM move size from {total_moved} to {max_step_moves} for stability.")
+        # Move directly toward a feasible target. Each transfer stays within both endpoints.
+        clean = dict(prev_allocation)
+        for _ in range(max_step_moves):
+            donor = next(d for d in districts if deltas[d] < 0)
+            receiver = next(d for d in districts if deltas[d] > 0)
+            clean[donor] -= 1
+            clean[receiver] += 1
+            deltas[donor] += 1
+            deltas[receiver] -= 1
     return clean, notes
 
 
 def _extract_json_dict(raw_text: str) -> dict[str, Any]:
     """Robustly parse a JSON object from an LLM response (handles code fences)."""
+    def unique_keys(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ProposalError("Duplicate JSON field in proposal")
+        return fields
+
     text = raw_text.strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, flags=re.DOTALL)
-    if fence:
-        text = fence.group(1)
-    else:
-        brace = re.search(r"(\{.*\})", text, flags=re.DOTALL)
-        if brace:
-            text = brace.group(1)
-    return json.loads(text)
+    fence = re.fullmatch(r"`{3}(?:json)?\s*(\{.*\})\s*`{3}", text, flags=re.DOTALL)
+    try:
+        parsed = json.loads(fence.group(1) if fence else text, object_pairs_hook=unique_keys)
+    except json.JSONDecodeError as exc:
+        raise ProposalError("Malformed JSON proposal") from exc
+    if not isinstance(parsed, dict):
+        raise ProposalError("Expected an allocation object")
+    return parsed
 
 
 class BaseLLMClient(ABC):
@@ -118,94 +143,165 @@ class BaseLLMClient(ABC):
         """Return natural-language reflection feedback for prompt optimization (Step 4)."""
 
 
-class GeminiLLMClient(BaseLLMClient):
-    """Real Google Gemini API client using google-genai SDK (default: gemini-2.5-flash)."""
+class RateLimit(Exception):
+    """The request was explicitly rejected as rate limited."""
 
-    def __init__(
-        self,
-        api_key: str | None = None,
-        model: str | None = None,
-        temperature: float = 0.7,
-        max_retries: int = 6,
-        min_interval_sec: float = 0.4,
-    ) -> None:
+
+class GeminiLLMClient:
+    """One SDK attempt per call. The recording layer controls retries."""
+    def __init__(self, model, *, authorized=False, timeout_ms=None, max_output_tokens=None,
+                 gate=None, execution_id=None):
+        if authorized is not True:
+            raise PermissionError("Fresh live execution requires explicit authorization")
+        if any(type(v) is not int or v <= 0 for v in (timeout_ms, max_output_tokens)):
+            raise ValueError("Explicit provider timeout and output bounds required")
+        from src.dispatch import DispatchGate
+        if not isinstance(gate, DispatchGate) or not execution_id:
+            raise PermissionError("Live transport requires a validated dispatch gate")
+        self.gate, self.execution_id = gate, execution_id
+        self.max_output_tokens = max_output_tokens
         from google import genai
         from google.genai import types
 
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY", "").strip()
-        if not self.api_key or self.api_key == "your_gemini_api_key_here":
-            raise ValueError(
-                "Missing valid GEMINI_API_KEY. Set it in .env or environment variables."
-            )
-        self.model = model or os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-        self.temperature = temperature
-        self.max_retries = max_retries
-        self.min_interval_sec = min_interval_sec
-        self._last_call_ts = 0.0
-        self.backend_name = f"gemini:{self.model}"
-        self._client = genai.Client(api_key=self.api_key)
+        key = os.environ.get("GEMINI_API_KEY", "").strip()
+        if not key or key == "your_gemini_api_key_here":
+            raise ValueError("Missing GEMINI_API_KEY")
+        self._client = genai.Client(api_key=key, http_options=types.HttpOptions(
+            timeout=timeout_ms, retry_options=types.HttpRetryOptions(attempts=1)))
         self._types = types
-        self.api_calls = 0
+        self.model = model
 
-    def _call_with_retry(self, prompt: str, json_mode: bool = False) -> str:
-        last_err: Exception | None = None
-        for attempt in range(self.max_retries):
-            elapsed = time.perf_counter() - self._last_call_ts
-            if self.min_interval_sec > 0 and elapsed < self.min_interval_sec:
-                time.sleep(self.min_interval_sec - elapsed)
-            try:
-                cfg_kwargs: dict[str, Any] = {"temperature": self.temperature}
-                if json_mode:
-                    cfg_kwargs["response_mime_type"] = "application/json"
-                self._last_call_ts = time.perf_counter()
-                resp = self._client.models.generate_content(
-                    model=self.model,
-                    contents=prompt,
-                    config=self._types.GenerateContentConfig(**cfg_kwargs),
-                )
-                self.api_calls += 1
-                return (resp.text or "").strip()
-            except Exception as exc:
-                last_err = exc
-                err_str = str(exc)
-                # Respect longer retry delay on 429 rate-limit errors
-                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
-                    m = re.search(r"retry in (\d+(?:\.\d+)?)s", err_str, flags=re.IGNORECASE)
-                    sleep_sec = float(m.group(1)) + 1.5 if m else min(60.0, 5.0 * (attempt + 1))
-                else:
-                    sleep_sec = min(20.0, 2.0 ** (attempt + 1))
-                time.sleep(sleep_sec)
-        raise RuntimeError(f"Gemini API call failed after {self.max_retries} retries: {last_err}")
-
-    def propose_district_allocation(
-        self,
-        prompt: str,
-        instance: ProblemInstance,
-        budget: int,
-        prev_allocation: dict[str, int],
-        iteration: int,
-        feedback_mode: str = "verbal",
-    ) -> tuple[dict[str, int], str]:
-        raw = self._call_with_retry(prompt, json_mode=True)
+    def generate(self, prompt, kind, temperature):
+        self.gate.consume(self.execution_id, kind, text_digest(prompt))
+        cfg = {"temperature": temperature, "max_output_tokens": self.max_output_tokens}
+        if kind == "proposal":
+            cfg["response_mime_type"] = "application/json"
         try:
-            parsed = _extract_json_dict(raw)
-            alloc_obj = parsed.get("allocation", parsed)
-            proposed = {d: int(alloc_obj.get(d, prev_allocation.get(d, 0))) for d in instance.districts}
-        except Exception:
-            # Safe fallback to previous allocation if malformed
-            proposed = dict(prev_allocation)
-        return proposed, raw
+            return self._client.models.generate_content(
+                model=self.model, contents=prompt,
+                config=self._types.GenerateContentConfig(**cfg))
+        except Exception as exc:
+            if getattr(exc, "code", None) == 429:
+                raise RateLimit from None
+            raise
 
-    def generate_verbal_feedback(
-        self,
-        reflection_prompt: str,
-        instance: ProblemInstance,
-        prev_allocation: dict[str, int],
-        curr_allocation: dict[str, int],
-        delta_f: float,
-        budget: int,
-    ) -> str:
-        return self._call_with_retry(reflection_prompt, json_mode=False)
+
+def scripted_response(kind, kwargs):
+    """Fixed offline fixture. No sampling or external service."""
+    if kind == "proposal":
+        return json.dumps({"allocation": kwargs["prev_allocation"]})
+    return "Keep the previous district counts."
+
+
+def text_digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _response_metadata(response):
+    usage = getattr(response, "usage_metadata", None)
+    tokens = {}
+    for name in ("prompt_token_count", "candidates_token_count", "total_token_count",
+                 "cached_content_token_count", "thoughts_token_count"):
+        value = getattr(usage, name, None)
+        if type(value) is int and value >= 0:
+            tokens[name] = value
+    revision = getattr(response, "model_version", None)
+    if not isinstance(revision, str) or not re.fullmatch(r"gemini-[a-zA-Z0-9.\-]+", revision):
+        revision = None
+    response_id = getattr(response, "response_id", None)
+    return dict(model_revision=revision, usage=tokens or None,
+                response_id_sha256=text_digest(response_id) if isinstance(response_id, str) else None)
+
+
+class RecordedClient(BaseLLMClient):
+    """S4 request log contains bounded metadata and digests, never provider text."""
+    def __init__(self, config, seed, emit, *, authorized=False, gate=None, key=None):
+        self.mode = config["mode"]
+        self.config = config
+        self.emit = emit
+        self.last = 0.
+        self.step = 0
+        if self.mode == "live":
+            if gate is None or not key or gate.pause_reason:
+                raise ProposalError("No active dispatch allowance")
+            self.emit = lambda kind, **data: gate.emit(key, kind, **data)
+            self.live = GeminiLLMClient(config["model"], authorized=authorized, gate=gate, execution_id=key,
+                                        timeout_ms=config["timeout_ms"],
+                                        max_output_tokens=config["max_output_tokens"])
+            self.backend_name = "gemini:" + config["model"]
+        elif self.mode == "simulation":
+            self.sim = SimulatedLLMClient(seed=seed)
+            self.backend_name = self.sim.backend_name
+        elif self.mode == "scripted":
+            self.backend_name = "scripted_offline"
+        else:
+            raise ValueError("No provider permitted in replay")
+
+    def _send(self, kind, prompt, kwargs):
+        if self.mode == "live":
+            response = self.live.generate(prompt, kind, self.config["temperature"])
+            return response.text or "", _response_metadata(response)
+        if self.mode == "scripted":
+            return scripted_response(kind, kwargs), {}
+        if kind == "proposal":
+            proposal, _ = self.sim.propose_district_allocation(**kwargs)
+            return json.dumps({"allocation": proposal}), {}
+        return self.sim.generate_verbal_feedback(**kwargs), {}
+
+    def _request(self, kind, kwargs):
+        prompt = kwargs["prompt" if kind == "proposal" else "reflection_prompt"]
+        for attempt in range(1, self.config["max_attempts"] + 1):
+            wait = self.config["min_interval_sec"] - (time.perf_counter() - self.last)
+            if wait > 0:
+                time.sleep(wait)
+            info = dict(operation=kind, iteration=self.step, attempt=attempt)
+            self.emit("request", **info, prompt_sha256=text_digest(prompt))
+            self.last = time.perf_counter()
+            try:
+                raw, metadata = self._send(kind, prompt, kwargs)
+                if not isinstance(raw, str):
+                    raise TypeError("Invalid response text")
+            except RateLimit:
+                final = attempt == self.config["max_attempts"]
+                self.emit("response", **info, outcome="exhausted" if final else "rate_limit")
+                if final:
+                    raise ProposalError("Rate limit retries exhausted") from None
+                if self.mode == "live":
+                    time.sleep(min(20, 2**attempt))
+                continue
+            except BaseException as exc:
+                self.emit("response", **info, outcome="uncertain")
+                if not isinstance(exc, Exception):
+                    raise
+                raise ProposalError("Uncertain request outcome, no automatic retry") from None
+            evidence = dict(info, **metadata, response_sha256=text_digest(raw))
+            if not raw.strip():
+                self.emit("response", **evidence, outcome="empty")
+                raise ProposalError("Empty response")
+            if kind == "feedback":
+                self.emit("response", **evidence, outcome="ok")
+                return raw
+            try:
+                parsed = _extract_json_dict(raw)
+                if "allocation" in parsed and parsed.keys() - {"allocation", "rationale"}:
+                    raise ProposalError("Unexpected proposal fields")
+                proposal = parsed.get("allocation", parsed)
+                districts = kwargs["instance"].districts
+                if (not isinstance(proposal, dict) or proposal.keys() != set(districts)
+                        or any(type(v) is not int for v in proposal.values())):
+                    raise ProposalError("Invalid district proposal")
+            except ValueError:
+                self.emit("response", **evidence, outcome="malformed")
+                raise ProposalError("Malformed district proposal") from None
+            self.emit("response", **evidence, outcome="ok", proposal=proposal)
+            return proposal, ""
+
+    def propose_district_allocation(self, **kwargs):
+        self.step = kwargs["iteration"]
+        return self._request("proposal", kwargs)
+
+    def generate_verbal_feedback(self, **kwargs):
+        return self._request("feedback", kwargs)
 
 
 class SimulatedLLMClient(BaseLLMClient):
@@ -250,7 +346,7 @@ class SimulatedLLMClient(BaseLLMClient):
         districts = instance.districts
         caps = instance.district_capacities()
         pops = instance.district_populations()
-        max_pop = max(pops.values()) if pops else 1
+        max_pop = max(pops.values(), default=0) or 1
 
         # Generate candidate 1-move and 2-move neighbors around prev_allocation
         candidates: list[dict[str, int]] = [dict(prev_allocation)]

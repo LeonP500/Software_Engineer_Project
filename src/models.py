@@ -86,6 +86,22 @@ class ProblemInstance:
         return {d: len(idxs) for d, idxs in self.district_to_indices.items()}
 
 
+@dataclass(frozen=True)
+class SolverEvidence:
+    """MILP termination and bounds in maximization units."""
+
+    state: str
+    status: int | None
+    success: bool
+    message: str
+    has_incumbent: bool
+    objective: float | None
+    dual_bound: float | None
+    gap: float | None
+    time_limit_sec: float
+    problem_id: str
+
+
 @dataclass
 class AllocationResult:
     """Structured output returned by any solver for a single run."""
@@ -104,3 +120,8 @@ class AllocationResult:
     validation_passed: bool = True
     validation_errors: list[str] = field(default_factory=list)
     notes: str = ""
+    solver: SolverEvidence | None = None
+    optimum: float | None = None
+    guarantee_status: str = "unavailable"
+    theoretical_bound: float | None = None
+    reference_problem_id: str | None = None
