@@ -251,7 +251,7 @@ def run_leg(
                 "equity_gini": gini_curr,
                 "district_allocation": dict(h_curr),
                 "delta_f": delta_f,
-                "feedback_summary": feedback_text[:200],
+                "feedback_summary": feedback_text,
             }
         )
 

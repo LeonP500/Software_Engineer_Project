@@ -1,0 +1,104 @@
+{
+  "metadata": {
+    "domain": "Emergency Medical / MDA Station Placement in Israel",
+    "description": "Multi-stakeholder qualitative expert advice inspired by Section 5.1 of Trabelsi et al. (AAMAS 2026), containing intentional policy tensions between population density, periphery equity, elderly demographics, and operational balance."
+  },
+  "advice_items": [
+    {
+      "advice_id": "A1",
+      "expert_role": "Periphery & Regional Equity Advisor",
+      "text": "To reduce healthcare response disparities between central Israel and the geographic periphery, allocate at least 45% of all new emergency stations combined to the North and South districts.",
+      "rule_type": "min_group_share",
+      "params": {
+        "districts": ["North", "South"],
+        "min_share": 0.45
+      }
+    },
+    {
+      "advice_id": "A2",
+      "expert_role": "Periphery & Regional Equity Advisor",
+      "text": "Avoid over-concentrating new facilities in the metropolitan core; the Tel Aviv and Center districts combined should receive at most 30% of the total budget.",
+      "rule_type": "max_group_share",
+      "params": {
+        "districts": ["Tel Aviv", "Center"],
+        "max_share": 0.30
+      }
+    },
+    {
+      "advice_id": "A3",
+      "expert_role": "Periphery & Regional Equity Advisor",
+      "text": "Ensure universal regional representation: every single district in Israel must receive at least 1 new emergency station.",
+      "rule_type": "min_every_district",
+      "params": {
+        "min_each": 1
+      }
+    },
+    {
+      "advice_id": "A4",
+      "expert_role": "Geriatric & Demographic Care Specialist",
+      "text": "Align the district-level allocation closely with the spatial distribution of elderly residents aged 65 and older, who require the fastest emergency response times.",
+      "rule_type": "proportional_to_elderly",
+      "params": {}
+    },
+    {
+      "advice_id": "A5",
+      "expert_role": "Geriatric & Demographic Care Specialist",
+      "text": "Because the Haifa district has a high concentration of elderly residents and hilly Carmel terrain that slows ambulances, allocate at least 2 stations to Haifa.",
+      "rule_type": "min_facilities",
+      "params": {
+        "district": "Haifa",
+        "min_count": 2
+      }
+    },
+    {
+      "advice_id": "A6",
+      "expert_role": "National Emergency & Border Readiness Planner",
+      "text": "Given the long inter-city travel distances across the Negev and Arava, the South district must receive at least 2 more stations than the Tel Aviv district.",
+      "rule_type": "compare_districts",
+      "params": {
+        "higher_district": "South",
+        "lower_district": "Tel Aviv",
+        "margin": 2
+      }
+    },
+    {
+      "advice_id": "A7",
+      "expert_role": "National Emergency & Border Readiness Planner",
+      "text": "To serve more than 300 small localities (under 2,000 residents) across the North district, allocate at least 3 emergency stations to the North district.",
+      "rule_type": "min_facilities",
+      "params": {
+        "district": "North",
+        "min_count": 3
+      }
+    },
+    {
+      "advice_id": "A8",
+      "expert_role": "National Emergency & Border Readiness Planner",
+      "text": "Maintain high-readiness emergency resilience in the capital corridor by placing at least 2 stations in the Jerusalem district.",
+      "rule_type": "min_facilities",
+      "params": {
+        "district": "Jerusalem",
+        "min_count": 2
+      }
+    },
+    {
+      "advice_id": "A9",
+      "expert_role": "Operations & Budget Balance Director",
+      "text": "Prevent extreme inter-district imbalance: the difference between the district with the most new stations and the district with the fewest should be at most 4 stations.",
+      "rule_type": "max_disparity",
+      "params": {
+        "max_gap": 4
+      }
+    },
+    {
+      "advice_id": "A10",
+      "expert_role": "Operations & Budget Balance Director",
+      "text": "Despite strong periphery priorities, the Center district serves over 2.5 million residents and must still receive at least 2 new stations to prevent overload.",
+      "rule_type": "min_facilities",
+      "params": {
+        "district": "Center",
+        "min_count": 2
+      }
+    }
+  ]
+}

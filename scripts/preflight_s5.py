@@ -1,4 +1,4 @@
-"""Deterministic S5A checks only. Print JSON evidence, never create a provider."""
+"""Deterministic S5B preflight. Print JSON evidence, never create a provider."""
 from dataclasses import asdict
 import json
 import math
@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src import experiment_protocol as protocol
-from src.run_store import frozen_inputs, require
+from src.run_store import frozen_inputs, require, sha
 from src.solvers.greedy import run_greedy
 from src.solvers.ilp import run_exact_ilp, run_equity_weighted_ilp
 from src.validator import validate_allocation
@@ -88,8 +88,36 @@ def check_case(inst, budget, results):
     return evidence
 
 
+S5A_RECORD = ROOT/"docs/quality-audit/S5_PREFLIGHT.json"
+S5A_RECORD_SHA = "cfc51a9b94e0e5abaccd550ae29b5c9cd2cd99497a07973c4f8bb51b49de1146"
+LIMITS = dict(timeout_ms=60_000, daily_limit=protocol.FINAL_DAILY_LIMIT)
+
+
+def compare_s5a(cases, inputs):
+    """The rules did not change, so every site list and objective must match the preserved record."""
+    data = S5A_RECORD.read_bytes()
+    require(sha(data) == S5A_RECORD_SHA, "Changed S5A record")
+    old = json.loads(data)
+    require(old["schedule_sha256"] == protocol.S5A_SCHEDULE and old["advice_sha256"] == protocol.S5A_ADVICE)
+    for radius, graph in inputs["graphs"].items():
+        require({k: v for k, v in graph.items() if k != "advice_sha256"}
+                == {k: v for k, v in old["graphs"][radius].items() if k != "advice_sha256"}, "Changed graph")
+    saved = {(c["radius_km"], c["budget"]): c["results"] for c in old["cases"]}
+    require(set(saved) == {(c["radius_km"], c["budget"]) for c in cases})
+    for case in cases:
+        for name, row in case["results"].items():
+            before = saved[case["radius_km"], case["budget"]][name]
+            require(all(row[k] == before[k] for k in ("site_ids", "coverage", "reference_problem_id"))
+                    and (name == "Greedy" or row["independent"]["optimum"] == before["independent"]["optimum"]),
+                    f"{name} differs from S5A")
+    return dict(record_sha256=S5A_RECORD_SHA, same_sites_and_objectives=True)
+
+
 def preflight():
-    config = protocol.configuration("scripted", "full", 10, 5, None, None, 0)
+    # The live configuration only fixes the schedule and seeds here. No client is created.
+    config = protocol.configuration("live", "full", 10, 5, None, protocol.FINAL_MODEL, protocol.MIN_INTERVAL,
+                                    authorization_id="offline-preflight-only", **protocol.FINAL_LIMITS, **LIMITS)
+    protocol.verify_live_limits(config)
     plan = protocol.schedule(config)
     counts = protocol.verify_final_plan(plan, config)
     problems = sorted({(t.radius, t.budget) for _, t in plan})
@@ -103,7 +131,13 @@ def preflight():
         equity = run_equity_weighted_ilp(inst, budget, opt_coverage=exact)
         results = check_case(inst, budget, {r.method: r for r in (exact, greedy, equity)})
         cases.append(dict(radius_km=radius, budget=budget, results=results))
-    return dict(stage="S5A offline verification only", schedule_sha256=protocol.FINAL_SCHEDULE,
+    seeds = [dict(method=m, radius_km=r, budget=b, alpha=a,
+                  seeds=[protocol.live_seed("full", m, r, b, a, i) for i in range(1, 14)])
+             for m, r, b, a in protocol.CONFIGURATIONS]
+    settings = {k: v for k, v in config.items() if k != "authorization_id"}
+    return dict(stage="S5B offline verification only", schedule_sha256=protocol.FINAL_SCHEDULE,
+                settings=settings, seed_table=seeds, implementation=inputs["implementation"],
+                s5a_comparison=compare_s5a(cases, inputs),
                 counts=counts, dataset_sha256=inputs["dataset_sha256"], graphs=inputs["graphs"],
                 advice_sha256=inputs["advice_file_sha256"], solver=inputs["solver"],
                 environment=inputs["environment"], cases=cases)

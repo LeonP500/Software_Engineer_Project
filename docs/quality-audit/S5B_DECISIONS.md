@@ -1,6 +1,8 @@
 # S5B · Handoff verification and open decisions
 
-**Live execution remains on HOLD.** This record authorizes nothing. It reports an independent offline check of commit `901c085` and lists the decisions both students must make before any provider request. The frozen protocol, controls and proposed settings remain those in [S5A](S5_PREFLIGHT.md).
+**Live execution remains on HOLD.** This record authorizes nothing. It reports an independent offline check of commit `901c085` and tracks the decisions needed before any provider request.
+
+**Update, 25 December 2026.** Adham approved a combined change that settles most items below. Leon supplied the advice and threshold facts in section 3. **Leon has not separately reviewed the changes.** Adham's approval replaces the earlier rule that both students approve before coding. The current protocol and its verification are in [S5B_PROTOCOL.md](S5B_PROTOCOL.md). Sections 4a, 4b, 4d and 4e keep the earlier analysis. Where they describe current behavior, they mean commit `901c085`.
 
 ## 1. Offline verification · 25 December 2026
 
@@ -30,27 +32,31 @@ The baseline check called `check_case` from [the preflight script](../../scripts
 
 ## 2. Decisions required
 
-Every item is **OPEN**. Record the answer, who gave it and the date. Never enter a key, account identifier or other private value here.
+Record the answer, who gave it and the date. Never enter a key, account identifier or other private value here.
 
 | # | Decision | Known facts | Answer |
 |---|---|---|---|
-| 1 | Exact model identifier | Leon recalls a free Gemini 3.5 Flash model. Historical metadata names `gemini-3.5-flash-lite`. Neither is verified as available. | OPEN |
-| 2 | Free-tier eligibility, request and token limits, data-use terms | Budget is $0. Check privately in the provider account and record the date checked. | OPEN |
-| 3 | Total dispatch attempts, authorization ID and pacing | The plan has 850 nominal requests. Every retry consumes another attempt. A clean interruption can resume under the same authorization, so a daily quota may spread the run over several days. | OPEN |
-| 4 | Operational settings | S5A proposes one worker, temperature 0.7, 60,000 ms timeout, 1,024 maximum output tokens, up to six attempts on explicit rate limits and a pause after three failed repetitions. | OPEN |
-| 5 | Pause review and incomplete evidence | Decide who reviews pauses and what happens if ten successes cannot be documented. The no-redraw policy needs confirmation. See [section 4e](#4e-provider-failures-and-replacements), which proposes a change to it. | OPEN |
-| 6 | Pilot scope | Must be small, separately identified and excluded from final observations. Its purpose is to check schema validity, token use and failure behavior. | OPEN |
-| 7 | Advice provenance | See section 3. | OPEN |
-| 8 | Random seeds | See section 4a. Proposal: send and record a distinct seed per repetition. | OPEN |
-| 9 | Verbal feedback text | See section 4b. Proposal: save the text in the local run evidence. | OPEN |
-| 10 | Reasons for weights and thresholds | See section 4c. | OPEN |
-| 11 | Daily quota plan | See section 4d. Proposal: one account, one model and a planned stop before the daily quota runs out. | OPEN |
+| 1 | Exact model identifier | Leon recalls a free Gemini 3.5 Flash model. Historical metadata names `gemini-3.5-flash-lite`. Neither is verified as available. | `gemini-3.5-flash-lite` (Adham, 25 Dec 2026). The model that answers on the account is UNVERIFIED until the pilot. |
+| 2 | Free-tier eligibility, request and token limits, data-use terms | Budget is $0. Check privately in the provider account and record the date checked. | The pilot and final run use a new AI Studio project of Adham's. Checked by Adham on 25 Dec 2026: free tier, no billing attached, 0 requests used, 15 RPM, 250K TPM, 500 RPD. Google states that free-tier content is [used to improve its products](https://aistudio.google.com/docs/pricing). Prompts contain public aggregate data and the advice text only. |
+| 3 | Total dispatch attempts, authorization ID and pacing | The plan has 850 nominal requests. Every retry consumes another attempt. A clean interruption can resume under the same authorization, so a daily quota may spread the run over several days. | 1,300 dispatches in total, at least 5 s apart (Adham, 25 Dec 2026). The authorization ID is set with each separate authorization. |
+| 4 | Operational settings | S5A proposes one worker, temperature 0.7, 60,000 ms timeout, 1,024 maximum output tokens, up to six attempts on explicit rate limits and a pause after three failed repetitions. | One worker, no temperature, thinking level minimal, 4,096 output tokens, at most six attempts, pause at 10 failures (Adham, 25 Dec 2026). The 60,000 ms timeout is kept. |
+| 5 | Pause review and incomplete evidence | Decide who reviews pauses and what happens if ten successes cannot be documented. The no-redraw policy needs confirmation. See [section 4e](#4e-provider-failures-and-replacements), which proposes a change to it. | Up to three replacements per configuration. Figures need 10 valid runs in every configuration and disclose all failures (Adham, 25 Dec 2026). A provider stop for review needs a logged acknowledgement. |
+| 6 | Pilot scope | Must be small, separately identified and excluded from final observations. Its purpose is to check schema validity, token use and failure behavior. | Proposed in [S5B_PROTOCOL.md](S5B_PROTOCOL.md), section 6. The pilot itself is NOT authorized. |
+| 7 | Advice provenance | See section 3. | Drafted with Antigravity/Gemini, as reported by Leon. See section 3. |
+| 8 | Random seeds | See section 4a. Proposal: send and record a distinct seed per repetition. | Approved (Adham, 25 Dec 2026). Implemented. |
+| 9 | Verbal feedback text | See section 4b. Proposal: save the text in the local run evidence. | Approved (Adham, 25 Dec 2026). Implemented. |
+| 10 | Reasons for weights and thresholds | See section 4c. | Present justifications recorded in section 4c (Adham, 25 Dec 2026). |
+| 11 | Daily quota plan | See section 4d. Proposal: one account, one model and a planned stop before the daily quota runs out. | Daily cap of 450 with a planned stop between repetitions (Adham, 25 Dec 2026). Implemented. |
 | 12 | Repository privacy review | A privacy matter in existing tracked content needs a joint decision on the remedy and its scope. Details are kept outside this repository. No change has been made. | OPEN |
-| 13 | Provider failures and replacements | See [section 4e](#4e-provider-failures-and-replacements). Proposals: bounded retries for transient server errors, reported replacements for technical failures and a schedule ordered by replicate. | OPEN |
+| 13 | Provider failures and replacements | See [section 4e](#4e-provider-failures-and-replacements). Proposals: bounded retries for transient server errors, reported replacements for technical failures and a schedule ordered by replicate. | Proposals A, B and C approved with fixed limits (Adham, 25 Dec 2026). Implemented. |
 
 If no suitable free model is available, a local genuine LLM is a possible alternative. It changes the protocol and needs its own review. Simulated output cannot replace live evidence.
 
 ## 3. Questions about the advice
+
+**Answers reported by Leon, 25 December 2026:** the advice was drafted with Antigravity/Gemini. The thresholds are team scenario assumptions, not MDA or ministry policy. The prompt, the editing history and any practitioner involvement remain unconfirmed.
+
+Only the A7 text was changed afterwards, in the new file `data/advice/expert_advice_v2.json`. The original file is unchanged. The questions as first asked:
 
 1. Who drafted and edited the ten statements, and when?
 2. Did an AI tool help? If so, which tool, for what, and is the prompt available?
@@ -58,11 +64,11 @@ If no suitable free model is available, a local genuine LLM is a possible altern
 4. Why are the ten rules weighted equally?
 5. Did any practitioner take part?
 
-Paper §5.1 generated its 20 advice sentences and its alignment function with Gemini-2.5-Pro. Disclosed AI assistance would therefore be consistent with the paper's method. That observation does not establish how this project's statements were made. The advice file's domain label mentions MDA, while no MDA involvement is evidenced. The file is frozen and unchanged. Use the disclosure wording in [S5A section 5](S5_PREFLIGHT.md) unless better evidence is supplied.
+Paper §5.1 generated its 20 advice sentences and its alignment function with Gemini-2.5-Pro. Disclosed AI assistance would therefore be consistent with the paper's method. That observation does not establish how this project's statements were made. The advice file's domain label mentions MDA, while no MDA involvement is evidenced. Disclose the AI drafting and the scenario thresholds in the report.
 
 ## 4. Protocol questions
 
-**Items 8, 9 and 13 change the frozen implementation or protocol. Both students must review and approve them before any code is edited.** Item 11 may also need a code change. An approved change needs updated tests, a new S5A preflight and updated S4 and S5A documentation. Code hashes are part of the run identity, so all changes must be finished before the final run starts.
+Items 8, 9, 11 and 13 changed the implementation and protocol. Adham approved them without a separate review by Leon. Code hashes are part of the run identity, so all changes must be finished before the final run starts.
 
 ### 4a. Random seeds
 
@@ -82,23 +88,23 @@ Paper §5.1 generated its 20 advice sentences and its alignment function with Ge
 
 ### 4c. Weights and thresholds
 
-The lecturer PDF requires reasons for priorities or weights. Every reason below is **OPEN**. A reason written now must be labeled as a present justification, not as the original source.
+The lecturer PDF requires reasons for priorities or weights. **The reasons below are present justifications given by Adham on 25 December 2026. They are not the original sources of the values.** The thresholds follow Leon's report in section 3.
 
 | Choice | Current value | Reason |
 |---|---|---|
-| Advice rule weights | Ten rules, equal weight | OPEN |
-| Elderly weight in Equity-ILP | Residents aged 65+ count 3× in total | OPEN |
-| Regional weight in Equity-ILP | North and South count 2× | OPEN |
-| A1 | North and South together at least 45% | OPEN |
-| A2 | Tel Aviv and Center together at most 30% | OPEN |
-| A3 | At least 1 site in every district | OPEN |
-| A4 | Match district shares of residents aged 65+, no numeric threshold | OPEN |
-| A5 | At least 2 sites in Haifa | OPEN |
-| A6 | South at least 2 more sites than Tel Aviv | OPEN |
-| A7 | At least 3 sites in North | OPEN |
-| A8 | At least 2 sites in Jerusalem | OPEN |
-| A9 | Largest and smallest district counts differ by at most 4 | OPEN |
-| A10 | At least 2 sites in Center | OPEN |
+| Advice rule weights | Ten rules, equal weight | There is no evidence for ranking one stakeholder above another. The paper's Eq. 2 is also an unweighted sum. Our score divides that sum by ten. |
+| Elderly weight in Equity-ILP | Residents aged 65+ count 3× in total | Scenario assumption that residents aged 65+ need emergency care more often. Not estimated from data. |
+| Regional weight in Equity-ILP | North and South count 2× | Scenario assumption that gives the periphery priority. Not estimated from data. |
+| A1 | North and South together at least 45% | Team scenario assumption |
+| A2 | Tel Aviv and Center together at most 30% | Team scenario assumption |
+| A3 | At least 1 site in every district | Team scenario assumption |
+| A4 | Match district shares of residents aged 65+, no numeric threshold | Team scenario assumption |
+| A5 | At least 2 sites in Haifa | Team scenario assumption |
+| A6 | South at least 2 more sites than Tel Aviv | Team scenario assumption |
+| A7 | At least 3 sites in North | Team scenario assumption |
+| A8 | At least 2 sites in Jerusalem | Team scenario assumption |
+| A9 | Largest and smallest district counts differ by at most 4 | Team scenario assumption |
+| A10 | At least 2 sites in Center | Team scenario assumption |
 
 [S3](S3_VALIDATION.md) records the Equity weights as an approved project preference with no claim of clinical benefit. It gives no reason for the specific values.
 
@@ -108,9 +114,9 @@ The lecturer PDF requires reasons for priorities or weights. Every reason below 
 
 > Repetitions per day = floor((daily request quota − reserve) / 10), treating every repetition as verbal.
 
-The quota is **UNVERIFIED**, so the reserve and the number of days are OPEN. Any per-minute and token limits must also be respected, and other use of the account reduces the quota.
+The quota was unverified when this section was written. Items 2 and 11 now record it. Any per-minute and token limits must also be respected, and other use of the account reduces the quota.
 
-Current behavior that the plan must handle:
+Behavior at commit `901c085` that the plan had to handle:
 
 - **Quota reached:** an explicit rate-limit rejection is retried up to six attempts in total. The repetition is then recorded as failed and is not redrawn. Every attempt uses the dispatch allowance.
 - **Dispatch limit reached during a repetition:** that repetition is also recorded as failed. The limit is fixed for the run, so it needs headroom above 850.
@@ -122,7 +128,7 @@ Current behavior that the plan must handle:
 
 ### 4e. Provider failures and replacements
 
-**Current behavior**
+**Behavior at commit `901c085`**
 
 1. Any provider exception other than 429, including an explicit 503, is logged as `uncertain`. It fails the repetition and pauses the run. The pause persists on resume, and there is no supported way to clear it.
 2. One failed repetition out of 90 makes the whole benchmark not publication-ready, so no figures are generated.
@@ -138,13 +144,13 @@ The supervisor reported reproducing both offline with a fake provider on the ful
 
 The relevant code is `GeminiLLMClient.generate` and `RecordedClient._request` in `src/solvers/llm_client.py`, `DispatchGate` in `src/dispatch.py`, `summarize_runs` in `src/experiments.py` and the readiness check in `scripts/run_experiments.py`.
 
-**Proposals, all OPEN**
+**Proposals, approved by Adham on 25 December 2026 and implemented**
 
 - **A. Retries:** allow bounded, logged retries for explicit transient server errors. A timeout fails that repetition only, and the run continues up to the failure limit.
 - **B. Replacements:** keep and report every failed repetition. Add replacement replicate IDs until 10 valid ones exist, up to a preset maximum. Replace technical failures only, never because of scores.
 - **C. Order:** order the schedule by replicate across all configurations instead of one configuration at a time.
 
-All three change the frozen protocol and need approval by both students before any code is edited. Fix these details before the pilot:
+All three change the frozen protocol. [S5B_PROTOCOL.md](S5B_PROTOCOL.md) fixes these details:
 
 - **For A:** which error codes count as transient, and the retry limit. Each retry uses the dispatch allowance. A timed-out request may still have been processed by the provider.
 - **For B:** the maximum number of replacements and an exact list of technical failures. State whether malformed or empty responses count, because they may reflect model behavior. Replacements need requests beyond 850, so items 3 and 11 must allow for them.
@@ -157,18 +163,19 @@ All three change the frozen protocol and need approval by both students before a
 | Code | Main questions | Reviewer, date, commit and result |
 |---|---|---|
 | [`src/dispatch.py`](../../src/dispatch.py) | Baseline gate, slot accounting, pauses and limits | OPEN |
+| [`src/experiment_protocol.py`](../../src/experiment_protocol.py) | Seeds, order, replacements, limits and record checks | OPEN |
 | [`src/run_store.py`](../../src/run_store.py) | Run identity, durable journal, claims, receipts and resume | OPEN |
 | [`src/experiments.py`](../../src/experiments.py), live path | Authorization, order, stop, failure handling and export | OPEN |
 | [`src/solvers/llm_client.py`](../../src/solvers/llm_client.py), live path | Credential handling, request settings, retries, parsing and stored evidence | OPEN |
 
-Do the review after any approved changes, on the exact commit intended for the pilot. If items 8, 9, 11 or 13 change `src/experiment_protocol.py` or other live-run code, include those changes. A later change to reviewed code reopens this gate. Passing tests do not replace the review. The section 1 verification did not include it.
+Do the review after any approved changes, on the exact commit intended for the pilot. `src/experiment_protocol.py` also changed for S5B and is part of this review. A later change to reviewed code reopens this gate. Passing tests do not replace the review. The section 1 verification did not include it.
 
 ## 6. Gate
 
 The pilot requires all of the following:
 
-1. Recorded answers to items 1–11 and 13, including verified free access.
-2. Approval by both students of any implementation change, with tests and preflight repeated.
+1. Recorded answers to items 1–11 and 13. **Done**, except that the answering model is verified only by the pilot.
+2. Approval of the implementation change, with tests and preflight repeated. **Done by Adham's approval.** Leon has not separately reviewed it.
 3. The completed code review in section 5, with its findings resolved.
 4. A separate explicit authorization.
 

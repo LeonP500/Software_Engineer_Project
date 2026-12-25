@@ -163,17 +163,22 @@ def test_uncertain_interruption_never_redrawn(tmp_path, monkeypatch):
         with pytest.raises(ValueError, match="uncertain"):
             operation(tmp_path, source=source)
     assert calls == [1]
+    monkeypatch.undo()
+    out = execute(tmp_path, source=source, recover_interrupted=True)
+    assert out["meta"]["interrupted_recovered"] == 1 and out["meta"]["technical_failures"] == 1
+    assert out["raw"].failure.dropna().unique().tolist() == ["interrupted"]
+    assert replay(tmp_path, source)["meta"]["technical_failures"] == 1
 
 
 @pytest.mark.parametrize("response,reason", [
     ("", "empty"), ("{bad", "malformed"), ('{"North":1}', "proposal"),
-    ("rate-limit", "exhausted"), ("timeout", "uncertain")])
+    ("rate-limit", "exhausted"), ("timeout", "uncertain"), ("other", "uncertain")])
 def test_provider_failure_evidence(tmp_path, monkeypatch, response, reason):
     def bad(*args, **kwargs):
         if response == "rate-limit":
-            raise llm_client.RateLimit("SECRET")
-        if response == "timeout":
-            raise TimeoutError("SECRET")
+            raise llm_client.ProviderError("rate_limit", code=429)
+        if response in ("timeout", "other"):
+            raise (TimeoutError if response == "timeout" else RuntimeError)("SECRET")
         return response
     monkeypatch.setattr(llm_client, "scripted_response", bad)
     out = execute(tmp_path, num_runs=1)
@@ -199,7 +204,8 @@ def test_archive_dry_run_and_live_guards(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("mode,label", [("simulation", "Offline simulation"), ("scripted", "Scripted test")])
 def test_simulated_publication_labels(tmp_path, mode, label, monkeypatch):
-    from src import visualization
+    from src import publication, visualization
+    from src.figure_data import map_data
     from scripts import build_presentation_he, build_report_pdf
     out = execute(tmp_path, mode=mode, num_runs=1)
     assert out["meta"]["evidence_label"] == label
@@ -210,16 +216,17 @@ def test_simulated_publication_labels(tmp_path, mode, label, monkeypatch):
     else:
         assert stochastic.rng_seed.isna().all()
     assert set(out["summary"].evidence_label) == {label}
-    assert visualization.frame_label(out["raw"]) == label
+    assert publication.frame_label(out["raw"]) == label
     with pytest.raises(ValueError):
-        visualization.frame_label(out["raw"].assign(backend_mode="live"))
+        publication.frame_label(out["raw"].assign(backend_mode="live"))
     html = tmp_path/"map.html"
     instance = out["instance_default"]
     from src.solvers.leg import run_leg
     from src.solvers.llm_client import SimulatedLLMClient
     res = run_leg(instance, 2, 0, 1, SimulatedLLMClient(), iterations=1)
     res.params["llm_backend"] = stochastic.llm_backend.iloc[0]
-    visualization.build_interactive_israel_map(instance, {"LEG-Verbal (a=0.0)": res}, html)
+    maps = map_data(instance, {"LEG-Verbal (a=0.0)": res})
+    visualization.interactive_map(dict(map=maps, notes=dict(single="note"))).save(str(html))
     text = html.read_text()
     assert label in text and "Gemini" not in text and "b=15" not in text
     for builder in (build_report_pdf, build_presentation_he):
@@ -237,7 +244,7 @@ def test_evidence_redaction_and_backoff(tmp_path, monkeypatch):
     def scripted(kind, kwargs):
         attempts.append(kind)
         if len(attempts) == 1:
-            raise llm_client.RateLimit("SECRET")
+            raise llm_client.ProviderError("rate_limit", code=429)
         return '{"allocation":{"A":1},"rationale":"SECRET"}'
     monkeypatch.setattr(llm_client, "scripted_response", scripted)
     client = llm_client.RecordedClient(
@@ -246,7 +253,11 @@ def test_evidence_redaction_and_backoff(tmp_path, monkeypatch):
     assert client.propose_district_allocation(iteration=1, instance=SimpleNamespace(districts=["A"]),
                                                prompt="SECRET")[0] == {"A":1}
     assert [e[1]["outcome"] for e in events if e[0] == "response"] == ["rate_limit", "ok"]
-    assert "SECRET" not in str(events)
+    # The reply text is saved in full with its digest. Prompts and errors are not.
+    saved = events[-1][1]
+    assert saved["text"] == '{"allocation":{"A":1},"rationale":"SECRET"}'
+    assert saved["response_sha256"] == llm_client.text_digest(saved["text"])
+    assert "SECRET" not in str(events[:-1])
     info = llm_client._response_metadata(SimpleNamespace(
         model_version="gemini-test-1", response_id="SECRET",
         usage_metadata=SimpleNamespace(total_token_count=50, prompt_token_count=20, key="SECRET")))

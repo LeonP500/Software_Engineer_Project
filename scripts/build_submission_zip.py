@@ -19,6 +19,7 @@ INCLUDE_FILES = [
     ".gitignore",
     "data/israel_localities.csv",
     "data/expert_advice.json",
+    "data/advice/expert_advice_v2.json",
     "docs/LEG_Israel_Project_Report.pdf",
     "docs/LEG_Israel_Presentation_HE.pptx",
     "docs/component_diagram.png",

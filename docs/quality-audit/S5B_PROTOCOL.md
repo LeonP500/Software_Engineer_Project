@@ -1,0 +1,133 @@
+# S5B · Corrected live protocol, offline implementation
+
+**Live execution remains on HOLD.** This stage changes code, tests, the A7 advice text and documentation. It authorizes no request. All provider results below come from a fake network layer and are not live evidence.
+
+## 1. Approval
+
+Adham approved these changes on 25 December 2026. **Leon has not separately reviewed them.** Adham's approval replaces the earlier rule that both students approve before coding. The implementation is by Claude Code (Claude Opus 5.6). The line-by-line [human code review](S5B_DECISIONS.md#5-pre-pilot-code-review-gate) is **NOT DONE**.
+
+## 2. What changed and why
+
+| Topic | Rule now | Reason |
+|---|---|---|
+| Seeds | `1000 × configuration + replicate ID`, configurations 1–9, IDs 1–13. Sent with every request and retry, saved in the journal and results. Pilot and demo use separate ranges. | The lecturer requires saved seeds. A rejected seed stops the run after one request. |
+| Model settings | `gemini-3.5-flash-lite`, 4,096 output tokens, thinking level `MINIMAL` sent explicitly. No temperature is sent or claimed. | Google documents that this model [silently ignores in-range temperature values](https://aistudio.google.com/docs/whats-new-gemini-3.6?generate-content=true). Reporting 0.7 would be wrong. |
+| Saved text | Full proposal and feedback replies stay in the local journal and are checked against SHA-256 digests on every read. A reply that contains the key is withheld. Provider error messages are never stored. | Real examples can be quoted and checked. `runs/` is excluded from Git. |
+| Retries | Per-minute 429, 500, 502 and 503: at most 6 attempts. The server's suggested delay is used, up to 120 s. Otherwise 10, 20, 40, 60 and 60 s. | One transient error no longer ends the run. |
+| Timeout, 408, 504 | That repetition fails and the run continues. | The provider may have processed the request, so it is not repeated. |
+| Daily 429 | The repetition is recorded as a technical failure. The run stops until midnight Pacific time. It does not count toward the failure limit. | Google documents a [per-project quota that resets at that time](https://aistudio.google.com/docs/rate-limits). |
+| 429 without quota details | Retried like a per-minute 429. If all six attempts fail, the day stops. | Forum users report such replies. |
+| Connection failure | That repetition fails and the session stops. Resume when the network works. | Avoids failing every remaining repetition. |
+| 401, 403, invalid key, unknown error | The run stops. Resuming needs `--acknowledge-stop REASON`, which is logged. | An owner must look at the cause. |
+| 400, 404 and other 4xx | The run ends. A new run is required. | The settings are wrong for the provider. |
+| Replacements | IDs 11–13 run only when lower IDs leave fewer than 10 valid runs. The first 10 valid IDs are used. The decision reads validity and failure class only, never a score. | Technical and model failures no longer block all figures, and nothing is selected by outcome. |
+| Failure reporting | Every failure stays in the exports. Empty, malformed and truncated replies are counted as model failures, separately from technical ones. Each figure states the failure counts. | Results cover valid replies only, so readers must see what was excluded. |
+| Order | Deterministic baselines first, then replicate 1 of all configurations, replicate 2, and so on. Replacements come last. | A provider change between days affects all configurations alike. |
+| Daily cap | 450 by default. A repetition starts only if its 10 or 5 nominal requests fit. | The largest possible overshoot is 440 + 60 = 500 requests. |
+| Pacing | One worker and at least 5 s from the end of one request to the start of the next, across repetitions, retries and sessions. | At most 12 requests per minute against a limit of 15. Counting from the end means transport delay cannot shorten the gap. |
+| Limits | Pause at 10 counted failures. At most 1,300 dispatches. A repetition starts only if 60 or 30 attempts still fit. | The limit can no longer fail a repetition midway. |
+| Runtime | Pacing and backoff are saved per request. Exports show runtime with and without waiting. | Waiting is a quota rule, not a property of the method. |
+| Interruption | `--recover-interrupted` records the unfinished repetition as a technical failure and continues. It is never repeated. | A crash or shutdown previously blocked the run permanently. |
+| Advice A7 | "more than 300 small localities (under 2,000 residents) across the North district" replaces "nearly 400 dispersed rural localities across the Galilee and Golan Heights". | The frozen data has 326 such localities in the North district. 96 of them are in the Afula subdistrict, so the old region name would not fit the count. No rule or threshold changed. |
+
+These rules replace the [S4](S4_REPRODUCIBILITY.md) and [S5A](S5_PREFLIGHT.md) rules on digest-only text, live retries, failures and interrupted runs. The rest of those stages still applies.
+
+A validation error inside our own code is never replaced. It blocks publication until it is explained.
+
+## 3. Digests
+
+| Item | S5A | S5B |
+|---|---|---|
+| Schedule | `a6dffdc909947aeffcca9bd2d3ab8f6f72fe4a66ba9eb38c1be9f35e11293cc4` | `16e1240994be9d1cdb602d1fae2512e8aeb6cf7ec6e5289794570c46e5c41e36` |
+| Advice file | `bc6c60c5543acb4799704b06a87a8fbc5426a140cc46c2db5b5864053b9be96e` | `9e3e003c9f3fadf0b759064ea9b66075adf82d5a46494324d3f07097b992cd16` |
+| Locality data, coverage graphs, site order | `50cf0749aef3d0fb14b53861474258e92241006da29ca59aab2eaed20fc44e85` | unchanged |
+
+The new schedule digest covers memberships, all 117 seeds, the replacements and the execution order. Code hashes, the run schema and execution IDs also changed. No live run existed under S5A, so no collected evidence is affected.
+
+**Plotting is outside the run identity** (approved by Adham, 25 December 2026). The run identity holds the hash of every Python file in `src/` except `src/visualization.py`, plus `scripts/run_experiments.py`. An edit to the plotting file still allows resume and replay. An edit to any other hashed file blocks both.
+
+- [`src/figure_data.py`](../../src/figure_data.py) is hashed. It holds the run selection, statistics, theoretical bound, map numbers and failure notes. `src/visualization.py` imports no project code and only draws the finished values.
+- Every export saves the plotting file hash and the Matplotlib and Folium versions under `plotting` in `experiment_config.json`. The drawn values are saved in `figure_data.json`.
+- To redraw figures after a plotting edit, replay the run. The replay makes no requests and writes a new export.
+
+**The S5A record is kept.** [S5_PREFLIGHT.json](S5_PREFLIGHT.json), [S5_PREFLIGHT.md](S5_PREFLIGHT.md) and `data/expert_advice.json` are byte-identical. The code keeps the old digests as `S5A_SCHEDULE` and `S5A_ADVICE`, and a test still checks the old record against the original advice.
+
+## 4. Verification
+
+Performed by Claude Code on 25 December 2026, with networking disabled for the rehearsals and the preflight. **Human review is pending.**
+
+| Check | Result |
+|---|---|
+| Native test suite | PASS. 223 passed, no skips. The toy example and the archive replay (142 rows) also passed. [`tests/test_live_protocol.py`](../../tests/test_live_protocol.py) covers each rule in section 2 through the real SDK client and a fake network layer. |
+| Preflight | PASS. 10/10 ILP certificates with zero gap and five Greedy trajectories. All 15 site lists, coverages and optima equal S5A. [Record](S5_PREFLIGHT_V2.json), SHA-256 `d7e4dcae2ef49037236aa28fde0b84c4390a70f40c09f558463f1e7a05bc855d`. |
+| Pinned SDK 3.12.0 | PASS. It supports `seed` and thinking level `MINIMAL`. No package changed. |
+| A7 count | PASS. 326 of 420 North localities have fewer than 2,000 residents. |
+
+**Full rehearsal.** The real command line, SDK client, frozen data and solvers ran against a fake network and a simulated clock. The temporary script is not in the repository. A separate check of each journal confirmed seeds, spacing, text digests and that neither the key nor provider messages were stored.
+
+| Scenario | Requests | Result |
+|---|---:|---|
+| No failures | 850 | Two quota days, 450 and 400. All groups ready, figures made. |
+| Nine kinds of trouble | 895 | Six sessions over three days, resumed after a connection failure, an authentication stop, a daily quota, Ctrl-C and the daily cap. 6 technical and 2 model failures, 8 replacements, all configurations at 10 valid runs, figures disclose the failures. |
+| Four malformed runs in one configuration | 844 | Three replacements used, 9 valid runs, no figures, exit with an error. |
+| Pilot | 25 | Complete, 0 failures, no figures. |
+
+The smallest gap between any two requests was 5.003 s. Pacing alone adds about 70 minutes to 850 requests, plus the provider's reply time.
+
+A first rehearsal measured 4.988 s, because pacing counted from before the SDK sent the request. It now counts from the end of the previous request. All results above come from the corrected code. The suite, preflight and first two scenarios were rerun after the figure change below. The last two scenarios stop before any figure is drawn and were not rerun.
+
+~~~sh
+PYTHON_DOTENV_DISABLED=1 .venv/bin/python -B -m pytest -q -p no:cacheprovider
+PYTHON_DOTENV_DISABLED=1 .venv/bin/python -B scripts/preflight_s5.py
+~~~
+
+### Figures
+
+The old figures were checked by eye and by a new test, then corrected. No metric, selection or plotted value changed, except the axis scope and the missing-dispersion fix below.
+
+| Figure | Problem found | Fix |
+|---|---|---|
+| 1 | Legends covered bars. Fonts were small. | One legend in its own row. |
+| 2 | The legend covered the theoretical bound at α = 0.25. Greedy looked like an LEG run. | Legend in its own row. Greedy has its own color. |
+| 3 | The legend covered error bars. Two LEG settings looked the same. Equal values hid each other. The axis said "% of Israel". | Legend in an empty panel. Distinct hollow and filled marks, small sideways shifts that are stated in the figure. The axis says "% of represented population". |
+| 4 | Legends hid the southernmost site and the South bars. Methods drawn on one map hid each other. | One map per method. Legend above the bars, with every count printed. |
+| Map | Shared sites hid each other. Only the 250 largest localities were shown, without saying so. The box could cover sites. | Rings of different sizes, all 1,219 localities, narrower boxes and units in the pop-ups. |
+
+A missing standard deviation is no longer drawn as zero. The smallest text is 9 points on a 9-inch-wide figure. [`tests/test_figures.py`](../../tests/test_figures.py) checks for clipped, overlapping and small text, legends over data, and that every site and count is drawn. The map was also viewed in a browser at several window sizes.
+
+## 5. Limits
+
+- Google's Cloud guide says the model supports `seed`. The Developer API page read for this work does not mention it. A silently ignored seed cannot be detected. Report seeds as sent and recorded, not as proof of reproducible output.
+- The pinned SDK writes the thinking level as `thinking_level` inside `thinkingConfig`. Acceptance by the provider is **UNVERIFIED** until the pilot.
+- The daily count covers this run only. Other use of the same project on a run day also uses the quota.
+- The daily quota classification relies on the quota ID in Google's structured error details. Its live format is **UNVERIFIED**.
+- The certificates use the same SciPy/HiGHS engine as the primary solves.
+- Code, settings, package versions and the platform string must stay the same between days. Do not update WSL, Windows or packages during the run.
+- Recovery does not cover a claim, receipt or ledger file that is itself cut off by a power loss. The run then stays blocked for manual review.
+- Rehearsal exports carry the label "Live Gemini" because they use the live code path with a fake network. They are kept outside the repository and must never be used as results.
+- Only `src/visualization.py` may change after the final run starts. An edit to any other file in `src/`, or to `scripts/run_experiments.py`, blocks resume and replay of that run.
+- The interactive map loads its tiles and scripts from the internet when opened. The PNG figures do not. On a very narrow window the information boxes can still cover sites until the map is moved.
+- Figure 4 is now taller than before. The slide and report layouts must be adjusted in S6. The old report and slides still use the historical figures.
+- `scripts/build_submission_zip.py` now lists the new advice file but still omits the frozen dataset, as before. S7 must fix this.
+
+## 6. Pilot proposal
+
+**Not authorized.** It needs the code review and a separate explicit authorization.
+
+| Repetition | Settings | Seed | Requests |
+|---|---|---:|---:|
+| Verbal | α = 0, 15 sites, 15 km | 91001 | 10 |
+| Quantitative | α = 0, 15 sites, 15 km | 92001 | 5 |
+| Verbal | α = 0.5, 20 sites, 15 km | 93001 | 10 |
+
+At most 100 dispatches, on a different quota day from the final run. The key must already be in the environment. The program does not read `.env`.
+
+~~~sh
+python scripts/run_experiments.py --mode live --profile pilot --authorize-live \
+  --model gemini-3.5-flash-lite --authorization-id PILOT_ID --dispatch-limit 100 \
+  --failure-limit 10 --timeout-ms 60000 --max-output-tokens 4096
+~~~
+
+**Pass:** seeds and thinking level accepted, the expected model name returned, no truncated or malformed reply, saved text matches its digests, spacing of at least 5 s, and our request count agrees with AI Studio. Record token use and latency. **Coverage and alignment scores are not criteria**, and pilot results never enter the final data.
+
+The final run uses `--profile full --dispatch-limit 1300` and its own authorization ID. Add `--source RUN_DIRECTORY` with the same options to resume.

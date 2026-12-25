@@ -1,0 +1,831 @@
+{
+  "advice_sha256": "9e3e003c9f3fadf0b759064ea9b66075adf82d5a46494324d3f07097b992cd16",
+  "cases": [
+    {
+      "budget": 15,
+      "radius_km": 8.0,
+      "results": {
+        "Equity-ILP": {
+          "coverage": 8249255,
+          "independent": {
+            "dual_bound": 4829198.0,
+            "gap": 0.0,
+            "optimum": 13546311,
+            "status": 0,
+            "uncovered": 4829198
+          },
+          "primary": {
+            "dual_bound": 13546311.0,
+            "gap": 0.0,
+            "has_incumbent": true,
+            "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+            "objective": 13546311.0,
+            "problem_id": "4ce4fdea19798b7ba3ed15ee3139585f2ff7c7e1a2a7776bd418942e1a1c8dc8",
+            "state": "certified_optimal",
+            "status": 0,
+            "success": true,
+            "time_limit_sec": 30.0
+          },
+          "reference_problem_id": "359cc1af61bac43ef4a1e07b323be8d6fe0345cf9cb703622570c0fbc7661ab0",
+          "site_ids": [
+            "195",
+            "220",
+            "334",
+            "478",
+            "505",
+            "553",
+            "572",
+            "610",
+            "666",
+            "699",
+            "780",
+            "836",
+            "1296",
+            "2035",
+            "7800"
+          ]
+        },
+        "Exact-ILP": {
+          "coverage": 8426815,
+          "independent": {
+            "dual_bound": 2537158.0,
+            "gap": 0.0,
+            "optimum": 8426815,
+            "status": 0,
+            "uncovered": 2537158
+          },
+          "primary": {
+            "dual_bound": 8426815.0,
+            "gap": 0.0,
+            "has_incumbent": true,
+            "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+            "objective": 8426815.0,
+            "problem_id": "359cc1af61bac43ef4a1e07b323be8d6fe0345cf9cb703622570c0fbc7661ab0",
+            "state": "certified_optimal",
+            "status": 0,
+            "success": true,
+            "time_limit_sec": 30.0
+          },
+          "reference_problem_id": "359cc1af61bac43ef4a1e07b323be8d6fe0345cf9cb703622570c0fbc7661ab0",
+          "site_ids": [
+            "183",
+            "195",
+            "208",
+            "220",
+            "478",
+            "572",
+            "610",
+            "666",
+            "726",
+            "822",
+            "836",
+            "848",
+            "1138",
+            "1141",
+            "7800"
+          ]
+        },
+        "Greedy": {
+          "coverage": 8403919,
+          "guarantee": "passed",
+          "reference_problem_id": "359cc1af61bac43ef4a1e07b323be8d6fe0345cf9cb703622570c0fbc7661ab0",
+          "site_ids": [
+            "836",
+            "780",
+            "183",
+            "220",
+            "610",
+            "195",
+            "848",
+            "478",
+            "666",
+            "7800",
+            "1138",
+            "572",
+            "1141",
+            "752",
+            "726"
+          ]
+        }
+      }
+    },
+    {
+      "budget": 10,
+      "radius_km": 15.0,
+      "results": {
+        "Equity-ILP": {
+          "coverage": 9889491,
+          "independent": {
+            "dual_bound": 2112912.0,
+            "gap": 0.0,
+            "optimum": 16262597,
+            "status": 0,
+            "uncovered": 2112912
+          },
+          "primary": {
+            "dual_bound": 16262597.0,
+            "gap": 0.0,
+            "has_incumbent": true,
+            "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+            "objective": 16262597.0,
+            "problem_id": "38ec37c3d656e81cf5b59bd33209ecb0567a0fb7baccac381dbf3185e2a48783",
+            "state": "certified_optimal",
+            "status": 0,
+            "success": true,
+            "time_limit_sec": 30.0
+          },
+          "reference_problem_id": "bc85fd5d5ac041d710a7753bcb51e979636e8758099c7fb69b453452c8a2c348",
+          "site_ids": [
+            "187",
+            "286",
+            "395",
+            "502",
+            "652",
+            "654",
+            "692",
+            "788",
+            "913",
+            "1211"
+          ]
+        },
+        "Exact-ILP": {
+          "coverage": 9898808,
+          "independent": {
+            "dual_bound": 1065164.9999999865,
+            "gap": 0.0,
+            "optimum": 9898808,
+            "status": 0,
+            "uncovered": 1065165
+          },
+          "primary": {
+            "dual_bound": 9898807.999999998,
+            "gap": 0.0,
+            "has_incumbent": true,
+            "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+            "objective": 9898807.999999998,
+            "problem_id": "bc85fd5d5ac041d710a7753bcb51e979636e8758099c7fb69b453452c8a2c348",
+            "state": "certified_optimal",
+            "status": 0,
+            "success": true,
+            "time_limit_sec": 30.0
+          },
+          "reference_problem_id": "bc85fd5d5ac041d710a7753bcb51e979636e8758099c7fb69b453452c8a2c348",
+          "site_ids": [
+            "187",
+            "286",
+            "395",
+            "502",
+            "532",
+            "534",
+            "617",
+            "692",
+            "788",
+            "1211"
+          ]
+        },
+        "Greedy": {
+          "coverage": 9786551,
+          "guarantee": "passed",
+          "reference_problem_id": "bc85fd5d5ac041d710a7753bcb51e979636e8758099c7fb69b453452c8a2c348",
+          "site_ids": [
+            "229",
+            "286",
+            "944",
+            "734",
+            "2550",
+            "502",
+            "395",
+            "47",
+            "824",
+            "360"
+          ]
+        }
+      }
+    },
+    {
+      "budget": 15,
+      "radius_km": 15.0,
+      "results": {
+        "Equity-ILP": {
+          "coverage": 10454971,
+          "independent": {
+            "dual_bound": 921824.0000000031,
+            "gap": 0.0,
+            "optimum": 17453685,
+            "status": 0,
+            "uncovered": 921824
+          },
+          "primary": {
+            "dual_bound": 17453685.000000864,
+            "gap": 0.0,
+            "has_incumbent": true,
+            "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+            "objective": 17453685.000000864,
+            "problem_id": "54ecdc628e68615966538753ac67fe39554afd890be7add3be0cdcbeae5016a2",
+            "state": "certified_optimal",
+            "status": 0,
+            "success": true,
+            "time_limit_sec": 30.0
+          },
+          "reference_problem_id": "4a131b3733f0da85b1746bf2865d4381b0e9cb186c15907d49807f846e8afac4",
+          "site_ids": [
+            "286",
+            "366",
+            "386",
+            "502",
+            "652",
+            "654",
+            "692",
+            "913",
+            "1060",
+            "1126",
+            "1192",
+            "1211",
+            "2050",
+            "3560",
+            "8300"
+          ]
+        },
+        "Exact-ILP": {
+          "coverage": 10521879,
+          "independent": {
+            "dual_bound": 442094.0,
+            "gap": 0.0,
+            "optimum": 10521879,
+            "status": 0,
+            "uncovered": 442094
+          },
+          "primary": {
+            "dual_bound": 10521879.0,
+            "gap": 0.0,
+            "has_incumbent": true,
+            "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+            "objective": 10521879.0,
+            "problem_id": "4a131b3733f0da85b1746bf2865d4381b0e9cb186c15907d49807f846e8afac4",
+            "state": "certified_optimal",
+            "status": 0,
+            "success": true,
+            "time_limit_sec": 30.0
+          },
+          "reference_problem_id": "4a131b3733f0da85b1746bf2865d4381b0e9cb186c15907d49807f846e8afac4",
+          "site_ids": [
+            "127",
+            "160",
+            "195",
+            "230",
+            "366",
+            "502",
+            "532",
+            "534",
+            "654",
+            "692",
+            "1192",
+            "1211",
+            "1359",
+            "2050",
+            "3658"
+          ]
+        },
+        "Greedy": {
+          "coverage": 10429455,
+          "guarantee": "passed",
+          "reference_problem_id": "4a131b3733f0da85b1746bf2865d4381b0e9cb186c15907d49807f846e8afac4",
+          "site_ids": [
+            "229",
+            "286",
+            "944",
+            "734",
+            "2550",
+            "502",
+            "395",
+            "47",
+            "824",
+            "360",
+            "1064",
+            "1360",
+            "3795",
+            "127",
+            "366"
+          ]
+        }
+      }
+    },
+    {
+      "budget": 20,
+      "radius_km": 15.0,
+      "results": {
+        "Equity-ILP": {
+          "coverage": 10807908,
+          "independent": {
+            "dual_bound": 308230.9999999999,
+            "gap": 0.0,
+            "optimum": 18067278,
+            "status": 0,
+            "uncovered": 308231
+          },
+          "primary": {
+            "dual_bound": 18067278.0,
+            "gap": 0.0,
+            "has_incumbent": true,
+            "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+            "objective": 18067278.0,
+            "problem_id": "df7601b8e04045a09f0efb59f2949040a1b73b8566309c3bb825fe41b6274a3d",
+            "state": "certified_optimal",
+            "status": 0,
+            "success": true,
+            "time_limit_sec": 30.0
+          },
+          "reference_problem_id": "863207aea98fa463c2e85b476ccd0b11715bcf8f35c0521b2ea439d390f97b40",
+          "site_ids": [
+            "63",
+            "84",
+            "127",
+            "195",
+            "230",
+            "366",
+            "368",
+            "440",
+            "534",
+            "539",
+            "654",
+            "692",
+            "1060",
+            "1126",
+            "1183",
+            "1261",
+            "1347",
+            "2050",
+            "3749",
+            "3788"
+          ]
+        },
+        "Exact-ILP": {
+          "coverage": 10815252,
+          "independent": {
+            "dual_bound": 148720.99999998775,
+            "gap": 0.0,
+            "optimum": 10815252,
+            "status": 0,
+            "uncovered": 148721
+          },
+          "primary": {
+            "dual_bound": 10815252.000000015,
+            "gap": 0.0,
+            "has_incumbent": true,
+            "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+            "objective": 10815252.000000015,
+            "problem_id": "863207aea98fa463c2e85b476ccd0b11715bcf8f35c0521b2ea439d390f97b40",
+            "state": "certified_optimal",
+            "status": 0,
+            "success": true,
+            "time_limit_sec": 30.0
+          },
+          "reference_problem_id": "863207aea98fa463c2e85b476ccd0b11715bcf8f35c0521b2ea439d390f97b40",
+          "site_ids": [
+            "90",
+            "195",
+            "366",
+            "502",
+            "532",
+            "534",
+            "654",
+            "722",
+            "723",
+            "731",
+            "824",
+            "1060",
+            "1126",
+            "1211",
+            "1261",
+            "1347",
+            "3570",
+            "3651",
+            "3709",
+            "3794"
+          ]
+        },
+        "Greedy": {
+          "coverage": 10714363,
+          "guarantee": "passed",
+          "reference_problem_id": "863207aea98fa463c2e85b476ccd0b11715bcf8f35c0521b2ea439d390f97b40",
+          "site_ids": [
+            "229",
+            "286",
+            "944",
+            "734",
+            "2550",
+            "502",
+            "395",
+            "47",
+            "824",
+            "360",
+            "1064",
+            "1360",
+            "3795",
+            "127",
+            "366",
+            "1126",
+            "831",
+            "90",
+            "53",
+            "1261"
+          ]
+        }
+      }
+    },
+    {
+      "budget": 15,
+      "radius_km": 25.0,
+      "results": {
+        "Equity-ILP": {
+          "coverage": 10954116,
+          "independent": {
+            "dual_bound": 23859.99999998296,
+            "gap": 0.0,
+            "optimum": 18351649,
+            "status": 0,
+            "uncovered": 23860
+          },
+          "primary": {
+            "dual_bound": 18351649.000000093,
+            "gap": 0.0,
+            "has_incumbent": true,
+            "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+            "objective": 18351649.000000093,
+            "problem_id": "15ccdad2b5a53e26759b11833bb0fa64d8ae8d7eb53447dab8c58bfbc70a7fc4",
+            "state": "certified_optimal",
+            "status": 0,
+            "success": true,
+            "time_limit_sec": 30.0
+          },
+          "reference_problem_id": "27d74ee0e5849ce3f85baac59f1baf28aa64a4542c704c231d58514bd546ec7d",
+          "site_ids": [
+            "21",
+            "99",
+            "335",
+            "421",
+            "538",
+            "702",
+            "821",
+            "839",
+            "1154",
+            "1240",
+            "1360",
+            "3564",
+            "3567",
+            "3653",
+            "4024"
+          ]
+        },
+        "Exact-ILP": {
+          "coverage": 10954116,
+          "independent": {
+            "dual_bound": 9856.999999996195,
+            "gap": 0.0,
+            "optimum": 10954116,
+            "status": 0,
+            "uncovered": 9857
+          },
+          "primary": {
+            "dual_bound": 10954116.0,
+            "gap": 0.0,
+            "has_incumbent": true,
+            "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+            "objective": 10954116.0,
+            "problem_id": "27d74ee0e5849ce3f85baac59f1baf28aa64a4542c704c231d58514bd546ec7d",
+            "state": "certified_optimal",
+            "status": 0,
+            "success": true,
+            "time_limit_sec": 30.0
+          },
+          "reference_problem_id": "27d74ee0e5849ce3f85baac59f1baf28aa64a4542c704c231d58514bd546ec7d",
+          "site_ids": [
+            "21",
+            "99",
+            "270",
+            "354",
+            "719",
+            "839",
+            "852",
+            "873",
+            "1059",
+            "1148",
+            "1153",
+            "1154",
+            "1240",
+            "3564",
+            "3653"
+          ]
+        },
+        "Greedy": {
+          "coverage": 10917348,
+          "guarantee": "passed",
+          "reference_problem_id": "27d74ee0e5849ce3f85baac59f1baf28aa64a4542c704c231d58514bd546ec7d",
+          "site_ids": [
+            "870",
+            "805",
+            "1317",
+            "36",
+            "654",
+            "1286",
+            "308",
+            "3617",
+            "265",
+            "21",
+            "3656",
+            "28",
+            "345",
+            "575",
+            "69"
+          ]
+        }
+      }
+    }
+  ],
+  "counts": {
+    "conditional_replacements": 27,
+    "deterministic": 15,
+    "executions": 105,
+    "iterations": 5,
+    "nominal_requests": 850,
+    "repetitions": 10,
+    "rows": 142,
+    "stochastic": 90,
+    "stochastic_configurations": 9
+  },
+  "dataset_sha256": "50cf0749aef3d0fb14b53861474258e92241006da29ca59aab2eaed20fc44e85",
+  "environment": {
+    "packages": {
+      "google-genai": "3.12.0",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scipy": "1.18.1"
+    },
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "graphs": {
+    "15": {
+      "advice_sha256": "1c7181463c61224e5152383ecc0c15d34c64ba1c7087d3c873d88b26c3772527",
+      "graph_sha256": "52891ef3b894eb451bbc43d57b6dab195d94796808ce09160493749821ab3e83",
+      "ordered_ids_sha256": "344276fdb06154926bff126795b8cb9ed858f20d3c90fcbce4ae77bb8d4bebe5",
+      "sites_sha256": "f139c7607a2c5633b2f2c7845f64c65e1957ec686e1efc67f83edbaac589f2bb",
+      "weights_sha256": "4c3a04f4471c75e7dc955fec48f94fc8987c568b27c1593ac5797380b497e62d"
+    },
+    "25": {
+      "advice_sha256": "1c7181463c61224e5152383ecc0c15d34c64ba1c7087d3c873d88b26c3772527",
+      "graph_sha256": "d8c23bdd270e58735495f51d6c93cad8222019cb546754f51f6ce41bfadb260a",
+      "ordered_ids_sha256": "344276fdb06154926bff126795b8cb9ed858f20d3c90fcbce4ae77bb8d4bebe5",
+      "sites_sha256": "f139c7607a2c5633b2f2c7845f64c65e1957ec686e1efc67f83edbaac589f2bb",
+      "weights_sha256": "4c3a04f4471c75e7dc955fec48f94fc8987c568b27c1593ac5797380b497e62d"
+    },
+    "8": {
+      "advice_sha256": "1c7181463c61224e5152383ecc0c15d34c64ba1c7087d3c873d88b26c3772527",
+      "graph_sha256": "3f65466d78693e2cabf34692c41df9abb05f82897d448c191566841ac4a93361",
+      "ordered_ids_sha256": "344276fdb06154926bff126795b8cb9ed858f20d3c90fcbce4ae77bb8d4bebe5",
+      "sites_sha256": "f139c7607a2c5633b2f2c7845f64c65e1957ec686e1efc67f83edbaac589f2bb",
+      "weights_sha256": "4c3a04f4471c75e7dc955fec48f94fc8987c568b27c1593ac5797380b497e62d"
+    }
+  },
+  "implementation": {
+    "scripts/run_experiments.py": "3481073eac2fa1c39a274f94f162e1be0998c7dec06e4499f65837618bfeb67a",
+    "src/__init__.py": "6885619d970e4d09ac5e4e6c353bc669062813de486bf63187d21d17a2f9ddd9",
+    "src/data_loader.py": "8da6ea093fd6057d5416690fdf42dddfe9aeafd298b3e9d371665bd4443b422c",
+    "src/dispatch.py": "fe60342dd716845ab25c5ed4cb5051ba42a11b223a28e2cc1d6b9144d14d2844",
+    "src/evaluator.py": "346fc6ab5b58f0a26b958e2fbab3bd823033041cb3ef8ca1350abc0522558b87",
+    "src/experiment_protocol.py": "1204ca0dfa684d3c208deff5050085ff811e9e18cc936f037ea5dc0358cfab37",
+    "src/experiments.py": "c21b5451652f410b1466a53e375cb8fa0cc818da4e5ad45f150522b5668fcd1c",
+    "src/figure_data.py": "aadb9f5ba91757573deedf31e44539a36fa8e0130cbe744500336518f643a979",
+    "src/models.py": "496cc11cbc46944c46ee2cefeb13031ee1ecd1823364fae54d9e3056d3c4e8f9",
+    "src/publication.py": "614254bd596c786bc1b646aa901467095abe03ba75886d09955606d99d4971fc",
+    "src/run_store.py": "4acecc567c088856a66ce0b7dbc6752fca8588b3b740cd9920d6d64c10e41999",
+    "src/solvers/__init__.py": "43a0452e0c73010e54fe72d5692d0ce390035638fc6813f5837a45b3d42fb624",
+    "src/solvers/greedy.py": "c556f86dbee7de5421d9cc5b114a91c5cf1930f6783f97302dc752fb682add41",
+    "src/solvers/ilp.py": "a9982461b9bb2d17a941adab74b407920d5f4ec075ce5ed950390dd0c05202e1",
+    "src/solvers/leg.py": "8874c2acf0ba5de85dda161467168dbf776c23cec2ba20ca5c8e969daf57bc26",
+    "src/solvers/llm_client.py": "b838d5385a2dd61bc5e2e8b369778e2b849d3131b51205a2d22ac3d04c57d7b7",
+    "src/validator.py": "dccff2c556e2cc9fc550fd9f438b89715a69694730e1fffcf9b6fac9d6bfbf75"
+  },
+  "s5a_comparison": {
+    "record_sha256": "cfc51a9b94e0e5abaccd550ae29b5c9cd2cd99497a07973c4f8bb51b49de1146",
+    "same_sites_and_objectives": true
+  },
+  "schedule_sha256": "16e1240994be9d1cdb602d1fae2512e8aeb6cf7ec6e5289794570c46e5c41e36",
+  "seed_table": [
+    {
+      "alpha": 0.0,
+      "budget": 15,
+      "method": "LEG-Verbal",
+      "radius_km": 15.0,
+      "seeds": [
+        1001,
+        1002,
+        1003,
+        1004,
+        1005,
+        1006,
+        1007,
+        1008,
+        1009,
+        1010,
+        1011,
+        1012,
+        1013
+      ]
+    },
+    {
+      "alpha": 0.0,
+      "budget": 15,
+      "method": "LEG-Quantitative",
+      "radius_km": 15.0,
+      "seeds": [
+        2001,
+        2002,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013
+      ]
+    },
+    {
+      "alpha": 0.25,
+      "budget": 15,
+      "method": "LEG-Verbal",
+      "radius_km": 15.0,
+      "seeds": [
+        3001,
+        3002,
+        3003,
+        3004,
+        3005,
+        3006,
+        3007,
+        3008,
+        3009,
+        3010,
+        3011,
+        3012,
+        3013
+      ]
+    },
+    {
+      "alpha": 0.5,
+      "budget": 15,
+      "method": "LEG-Verbal",
+      "radius_km": 15.0,
+      "seeds": [
+        4001,
+        4002,
+        4003,
+        4004,
+        4005,
+        4006,
+        4007,
+        4008,
+        4009,
+        4010,
+        4011,
+        4012,
+        4013
+      ]
+    },
+    {
+      "alpha": 0.75,
+      "budget": 15,
+      "method": "LEG-Verbal",
+      "radius_km": 15.0,
+      "seeds": [
+        5001,
+        5002,
+        5003,
+        5004,
+        5005,
+        5006,
+        5007,
+        5008,
+        5009,
+        5010,
+        5011,
+        5012,
+        5013
+      ]
+    },
+    {
+      "alpha": 0.5,
+      "budget": 10,
+      "method": "LEG-Verbal",
+      "radius_km": 15.0,
+      "seeds": [
+        6001,
+        6002,
+        6003,
+        6004,
+        6005,
+        6006,
+        6007,
+        6008,
+        6009,
+        6010,
+        6011,
+        6012,
+        6013
+      ]
+    },
+    {
+      "alpha": 0.5,
+      "budget": 20,
+      "method": "LEG-Verbal",
+      "radius_km": 15.0,
+      "seeds": [
+        7001,
+        7002,
+        7003,
+        7004,
+        7005,
+        7006,
+        7007,
+        7008,
+        7009,
+        7010,
+        7011,
+        7012,
+        7013
+      ]
+    },
+    {
+      "alpha": 0.5,
+      "budget": 15,
+      "method": "LEG-Verbal",
+      "radius_km": 8.0,
+      "seeds": [
+        8001,
+        8002,
+        8003,
+        8004,
+        8005,
+        8006,
+        8007,
+        8008,
+        8009,
+        8010,
+        8011,
+        8012,
+        8013
+      ]
+    },
+    {
+      "alpha": 0.5,
+      "budget": 15,
+      "method": "LEG-Verbal",
+      "radius_km": 25.0,
+      "seeds": [
+        9001,
+        9002,
+        9003,
+        9004,
+        9005,
+        9006,
+        9007,
+        9008,
+        9009,
+        9010,
+        9011,
+        9012,
+        9013
+      ]
+    }
+  ],
+  "settings": {
+    "base_seed": null,
+    "daily_limit": 450,
+    "dispatch_limit": 1300,
+    "failure_limit": 10,
+    "iterations": 5,
+    "max_attempts": 6,
+    "max_output_tokens": 4096,
+    "max_replacements": 3,
+    "min_interval_sec": 5.0,
+    "mode": "live",
+    "model": "gemini-3.5-flash-lite",
+    "num_runs": 10,
+    "profile": "full",
+    "provider": "google-genai",
+    "sdk_attempts": 1,
+    "temperature": null,
+    "thinking_level": "MINIMAL",
+    "timeout_ms": 60000
+  },
+  "solver": {
+    "mip_rel_gap": 0,
+    "name": "SciPy HiGHS",
+    "seconds": 30
+  },
+  "stage": "S5B offline verification only"
+}

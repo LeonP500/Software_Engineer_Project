@@ -13,7 +13,7 @@
 - [AGENTS.md](AGENTS.md): mandatory verification and documentation workflow for every task.
 - [CLAUDE.md](CLAUDE.md): Claude Code handoff, importing the same shared rules; no separate scientific plan.
 
-The corrected implementation has passed offline preflight; the final experiment results and course submission are **not ready**. Historical outputs are not final evidence. Budget is $0; no external requests without verified free access and explicit authorization.
+The corrected implementation has passed offline preflight, including the [S5B live protocol](docs/quality-audit/S5B_PROTOCOL.md); the final experiment results and course submission are **not ready**. Historical outputs are not final evidence. Budget is $0; no external requests without verified free access and explicit authorization.
 
 ---
 
@@ -37,14 +37,16 @@ The corrected comparison uses five methods on the same feasible set.
 │   ├── raw/                             # Raw cached JSON/ZIP downloads from data.gov.il & GeoNames
 │   ├── frozen/s1-2024-v1/               # Corrected input, manifest and population ledger
 │   ├── israel_localities.csv            # Historical replay input only
-│   └── expert_advice.json               # 10 multi-stakeholder qualitative advice sentences + scoring rules
+│   ├── advice/expert_advice_v2.json     # Advice for corrected runs. Only the A7 text differs
+│   └── expert_advice.json               # Original 10 advice sentences + scoring rules, kept for replay
 ├── src/
 │   ├── models.py                        # Core data classes (Locality, AdviceItem, ProblemInstance, AllocationResult)
 │   ├── data_loader.py                   # CSV/JSON loader + Haversine distance & coverage set builder
 │   ├── evaluator.py                     # Coverage f(S), Alignment g_eval(S), Equity Gini, Theorem 4.1 bound
 │   ├── validator.py                     # Hard constraint & theoretical guarantee verification
 │   ├── experiments.py                   # 3-variable benchmark harness (10 stochastic replicate IDs, CSV/JSON export)
-│   ├── visualization.py                 # Publication figures (PNG) + interactive Israel Folium map (HTML)
+│   ├── figure_data.py                   # Selected runs, statistics and labels shown in the figures
+│   ├── visualization.py                 # Drawing only: figures (PNG) + interactive Folium map (HTML)
 │   └── solvers/
 │       ├── greedy.py                    # Classic Greedy & GuidedGreedy (Algorithm 2)
 │       ├── ilp.py                       # Exact Maximum Coverage ILP & Equity-Weighted ILP (SciPy HiGHS)
@@ -116,4 +118,4 @@ python scripts/run_experiments.py --mode replay --source runs/scripted/RUN_ID
 
 The default reconciles the archived final metrics without verifying historical provider activity or optimality. Replace `RUN_ID` with the printed directory name. Corrected runs create separate directories under `runs/`. For resume, repeat the original mode and options with `--source` pointing to that run. Replay never creates a provider client. The offline simulator and scripted fixtures produce distinct evidence labels. The historical report and slide templates contain fixed live claims and reject incompatible evidence.
 
-Live use is currently on hold. It requires verified free-tier access within the $0 ceiling, explicit authorization for the model and dispatch allowance, and a privately configured environment credential. No credential is needed for offline work. See [S4 reproducibility](docs/quality-audit/S4_REPRODUCIBILITY.md) for the execution contract and interruption limits.
+Live use is currently on hold. It requires verified free-tier access within the $0 ceiling, explicit authorization for the model and dispatch allowance, and a privately configured environment credential. No credential is needed for offline work. See [S4 reproducibility](docs/quality-audit/S4_REPRODUCIBILITY.md) for the execution contract. The [S5B protocol](docs/quality-audit/S5B_PROTOCOL.md) replaces its rules for live retries, failures, saved reply text and interrupted runs.

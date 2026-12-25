@@ -1,14 +1,14 @@
-"""Experimental benchmark runner for LEG-Israel (3 variables x 3+ levels, 10 seeds, checkpointed)."""
+"""Experimental benchmark runner for LEG-Israel (3 variables x 3+ levels, 10 valid repetitions, checkpointed)."""
 
 from __future__ import annotations
 
 import csv
 import json
 import math
-import time
 from collections import Counter
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -17,7 +17,10 @@ from src import run_store as store
 from src.publication import LABELS
 from src.run_store import ROOT, require
 from src.dispatch import DispatchGate
-from src.experiment_protocol import FINAL_ADVICE, verify_final_plan, configuration, execution_ids, restore, schedule
+from src.experiment_protocol import (
+    FINAL_ADVICE, MODEL_FAILURES, S5A_ADVICE, TECHNICAL_FAILURES, configuration, execution_ids, execution_order,
+    failure_kind, next_task, nominal_requests, plan_digest, replacement_needed, replacements, restore, schedule,
+    verify_final_plan, verify_live_limits)
 from src.models import AllocationResult, SolverEvidence
 from src.solvers.greedy import run_greedy
 from src.solvers.ilp import run_equity_weighted_ilp, run_exact_ilp
@@ -30,8 +33,8 @@ GROUP = ("exp_group", "method", "radius_km", "budget", "alpha", "beta")
 
 
 def _attempt(method, instance, budget, solve, reference=None, alpha=None, beta=None, iterations=None):
-    """One scheduled attempt. Never draw a replacement after a failure."""
-    start = time.perf_counter()
+    """One scheduled attempt. Replacements are separate, preassigned executions."""
+    start = store.ticks()
     try:
         res = solve()
         if not isinstance(res, AllocationResult) or res.method != method:
@@ -60,7 +63,7 @@ def _attempt(method, instance, budget, solve, reference=None, alpha=None, beta=N
     except Exception as exc:
         # Provider exceptions may carry credentials, request bodies or URLs.
         errors = [f"{method} worker exception: {type(exc).__name__}"]
-    return AllocationResult(method, [], {}, 0., 0., 0., {}, 0., time.perf_counter() - start,
+    return AllocationResult(method, [], {}, 0., 0., 0., {}, 0., store.ticks() - start,
                             params={"budget": budget, "iterations": iterations, "worker_failed": True},
                             validation_passed=False, validation_errors=errors)
 
@@ -159,8 +162,14 @@ def _references(rows):
             for pid in ids if len(references[pid]) == 1}
 
 
-def summarize_runs(rows, seeds, planned=None):
-    """Aggregate full-precision validated observations, retaining every scheduled group."""
+def failure_class(kind):
+    if kind in MODEL_FAILURES:
+        return "model"
+    return "technical" if kind in TECHNICAL_FAILURES else "other"
+
+
+def summarize_runs(rows, seeds, planned=None, replacement_ids=()):
+    """Aggregate the first valid observations by ID, retaining every scheduled group and failure."""
     allowed = set(planned) if planned is not None else None
     grouped = {key: [] for key in sorted(allowed or ())}
     references = _references(rows)
@@ -170,11 +179,17 @@ def summarize_runs(rows, seeds, planned=None):
     for key, attempts in grouped.items():
         stochastic = key[1].startswith("LEG-")
         expected = set(seeds) if stochastic else {0}
+        spare = set(replacement_ids) if stochastic else set()
         field = "replicate_id" if any("replicate_id" in r for r in attempts) else "seed"
+        attempts = sorted(attempts, key=lambda r: r[field] if type(r.get(field)) is int else -1)
         frequencies = Counter(r[field] for r in attempts if type(r.get(field)) is int)
         identity = "replicate" if field == "replicate_id" else "seed"
-        missing = sorted(expected - frequencies.keys())
+        # A replacement ID may only follow all lower IDs.
+        reached = max((i for i in frequencies if i in spare), default=None)
+        required = expected | {i for i in spare if reached is not None and i <= reached}
+        missing = sorted(required - frequencies.keys())
         reasons = [f"missing {identity}s {missing}"] if missing else []
+        disclosed = []
         if allowed is not None and key not in allowed:
             reasons.append("unexpected group outside plan")
         if stochastic and len(expected) < 10:
@@ -182,14 +197,20 @@ def summarize_runs(rows, seeds, planned=None):
         successes = []
         for row in attempts:
             seed = row.get(field)
-            if type(seed) is not int or seed not in expected:
+            if type(seed) is not int or seed not in expected | spare:
                 reasons.append(f"unexpected {identity} {seed}")
             elif frequencies[seed] != 1:
                 reasons.append(f"duplicate {identity} {seed}")
             elif not _valid_observation(row):
-                reasons.append(f"{identity} {seed}: {row.get('validation_errors') or 'invalid observation'}")
+                note = f"{identity} {seed}: {row.get('validation_errors') or 'invalid observation'}"
+                replaceable = spare and failure_class(row.get("failure")) != "other"
+                (disclosed if replaceable else reasons).append(note)
+            elif len(successes) == len(expected):
+                reasons.append(f"unneeded replacement {seed}")
             else:
                 successes.append(row)
+        if disclosed and len(successes) < len(expected):
+            reasons.append(f"only {len(successes)} of {len(expected)} valid repetitions")
         reference = references.get((key[2], key[3]))
         comparable = key[1] == "Equity-ILP-Min1" or all(
             _reference_available(r) and reference == (r.get("problem_id"), r.get("opt_coverage"))
@@ -201,19 +222,24 @@ def summarize_runs(rows, seeds, planned=None):
             reasons.append("inconsistent OPT")
         complete = not reasons and len(successes) == len(expected)
         stats = {}
-        for name, field in (("coverage", "coverage"), ("coverage_pct", "coverage_pct"),
-                            ("alignment", "advice_alignment"), ("gini", "equity_gini"),
-                            ("runtime", "runtime_sec"), ("opt_ratio", "coverage_ratio_to_opt")):
-            values = [r[field] for r in successes] if name != "opt_ratio" or comparable else []
+        for name, column in (("coverage", "coverage"), ("coverage_pct", "coverage_pct"),
+                             ("alignment", "advice_alignment"), ("gini", "equity_gini"),
+                             ("runtime", "runtime_sec"), ("runtime_excluding_wait", "runtime_excluding_wait_sec"),
+                             ("opt_ratio", "coverage_ratio_to_opt")):
+            values = [r.get(column) for r in successes] if name != "opt_ratio" or comparable else []
             sample = pd.Series(values, dtype=float)
             stats[name + "_mean"] = sample.mean()
             stats[name + "_std"] = sample.std(ddof=1)
+        failures = Counter(failure_class(r.get("failure")) for r in attempts if not _valid_observation(r))
         summaries.append({
             **dict(zip(GROUP, key)), **stats, "runtime_mean_sec": stats["runtime_mean"],
             "expected": len(expected), "attempted": len(attempts), "successful": len(successes),
             "runs": len(successes), "failed": len(attempts)-len(successes), "missing": len(missing),
+            "used_ids": json.dumps([r.get(field) for r in successes]),
+            "technical_failures": failures["technical"], "model_failures": failures["model"],
+            "other_failures": failures["other"],
             "all_valid": len(attempts) == len(successes) and not missing,
-            "failure_reasons": " | ".join(dict.fromkeys(reasons)),
+            "failure_reasons": " | ".join(dict.fromkeys(reasons + disclosed)),
             "complete": complete, "publication_ready": complete,
         })
     summary = pd.DataFrame(summaries)
@@ -230,8 +256,8 @@ def _archive(output_dir, dry_run):
     source = ROOT/"results/experiment_runs_raw.csv"
     require(store.sha(source.read_bytes()) == "7897fbdd204d5226543993a12f5d22c2bfb2295a2bd59be892d19909d3cee568")
     require(store.sha(DEFAULT_CSV.read_bytes()) == "39e1fcefb73682f4765adab1e2df23bab909246ccc08f384405e08f298e12706")
-    require(store.sha(DEFAULT_ADVICE.read_bytes()) == "bc6c60c5543acb4799704b06a87a8fbc5426a140cc46c2db5b5864053b9be96e")
-    start = time.perf_counter()
+    require(store.sha(DEFAULT_ADVICE.read_bytes()) == S5A_ADVICE)
+    start = store.ticks()
     rows = []
     instances = {}
     with source.open(encoding="utf-8-sig") as handle:
@@ -246,7 +272,8 @@ def _archive(output_dir, dry_run):
             rows.append(dict(archive_row=len(rows)+1, **metrics))
     meta = dict(mode="archive", reconciled=len(rows), publication_ready=False,
                 provenance="Historical final metrics only. Provider and OPT unverified.",
-                fresh_executions=0, replay_sec=time.perf_counter()-start)
+                fresh_executions=0, replay_sec=store.ticks()-start,
+                plotting=store.plotting_identity())
     out = dict(meta=meta, raw=pd.DataFrame(rows))
     if not dry_run:
         out["run_dir"] = folder = store.new_directory(output_dir, "archive")
@@ -255,8 +282,9 @@ def _archive(output_dir, dry_run):
     return out
 
 
-def _execute(task, key, inst, reference, config, log, authorized, gate):
-    log.add(key, "start", task=asdict(task))
+def _execute(task, key, inst, reference, config, log, authorized, gate, started=False):
+    if not started:
+        log.add(key, "start", task=asdict(task))
 
     def solve():
         if task.method == "Exact-ILP":
@@ -272,94 +300,159 @@ def _execute(task, key, inst, reference, config, log, authorized, gate):
                        opt_coverage=reference)
 
     with measure_validation() as validation:
-        start = time.perf_counter()
+        start = store.ticks()
         res = _attempt(task.method, inst, task.budget, solve, reference, task.alpha, task.beta,
                        config["iterations"] if task.leg else None)
-        res.runtime_sec = max(0., time.perf_counter()-start-validation[0])
-    if gate and not res.validation_passed:
-        gate.failed_run(key)
+        res.runtime_sec = max(0., store.ticks()-start-validation[0])
+    kind = failure_kind(task, log.events[key], res.validation_passed)
+    if gate and kind:
+        gate.failed_run(key, kind)
     for step in res.iterations_history[1:]:
-        # Do not store any provider text, including summaries echoed into later prompts.
+        # The full text is stored once, in the response event. The history keeps its digest.
         step["feedback_summary"] = text_digest(step["feedback_summary"])
     log.add(key, "finish", result=asdict(res), state="success" if res.validation_passed else "failed",
-            validation_sec=validation[0], reference_sha256=store.digest(asdict(reference)) if reference else None)
+            validation_sec=validation[0], reference_sha256=store.digest(asdict(reference)) if reference else None,
+            failure=kind)
 
 
-def _run_tasks(tasks, ids, instances, config, log, replay, workers, stop_after, authorized, fresh):
-    done, checks = {}, {}
+def _waited(events):
+    return math.fsum(e["waited_sec"] for e in events if e["kind"] == "request")
+
+
+def _close_interrupted(task, key, config, log, reference):
+    """Record an interrupted repetition once as a failure. It is never continued or repeated."""
+    events = log.events[key]
+    if events[-1]["kind"] == "request":
+        log.add(key, "response", outcome="interrupted",
+                **{k: events[-1][k] for k in ("iteration", "operation", "attempt")})
+    times = [datetime.fromisoformat(e["timestamp"]) for e in events]
+    elapsed = max(0., (times[-1]-times[0]).total_seconds(), _waited(events))
+    res = AllocationResult(task.method, [], {}, 0., 0., 0., {}, 0., elapsed,
+                           params={"budget": task.budget, "iterations": config["iterations"], "worker_failed": True},
+                           validation_passed=False, validation_errors=[f"{task.method} interrupted before completion"])
+    kind = failure_kind(task, events, False)
+    log.add(key, "finish", result=asdict(res), state="failed", validation_sec=0.,
+            reference_sha256=store.digest(asdict(reference)) if reference else None,
+            failure="interrupted" if kind == "internal" else kind)
+
+
+def _run_tasks(tasks, spares, ids, instances, config, log, replay, workers, stop_after, authorized, fresh,
+               acknowledge=None):
+    done, checks, kinds = {}, {}, {}
+    order, spares = execution_order(tasks), execution_order(spares)
+    num_runs = config["num_runs"]
     cached = set(log.events)
     require(cached <= set(ids.values()), "Unexpected execution identity")
     if replay:
-        require(cached == set(ids.values()), "Replay missing scheduled records")
+        require({ids[t] for t in order} <= cached, "Replay missing scheduled records")
+    recovered = bool(log.interrupted)
 
     def check(task):
         key = ids[task]
         ref = None if task == task.exact else done[task.exact]
-        start = time.perf_counter()
+        start = store.ticks()
         res = restore(log.events[key], task, key, instances[task.radius], config, ref)
-        return res, time.perf_counter()-start
+        return res, store.ticks()-start
 
-    ordered = sorted(tasks, key=lambda t: (t != t.exact, t.leg))
+    def accept(task):
+        done[task], checks[task] = check(task)
+        kinds[task] = log.events[ids[task]][-1]["failure"]
+
     # Validate every pre-existing record before allowing even one new request.
-    for task in ordered:
-        if ids[task] in cached:
-            require(task == task.exact or task.exact in done, "Missing certified reference record")
-            done[task], checks[task] = check(task)
-    remaining = [t for t in ordered if t not in done][:stop_after]
+    for task in [*order, *spares]:
+        key = ids[task]
+        if key not in cached:
+            continue
+        require(task == task.exact or task.exact in done, "Missing certified reference record")
+        if task in spares:
+            require(replacement_needed(task, done, kinds, num_runs), "Replacement without a preceding failure")
+        if key in log.interrupted:
+            ref = None if task == task.exact else done[task.exact]
+            if task.leg:
+                _close_interrupted(task, key, config, log, ref)
+            else:
+                # A deterministic solve has no external request, so finishing it redraws nothing.
+                _execute(task, key, instances[task.radius], ref, config, log, authorized, None, started=True)
+        accept(task)
+    if config["mode"] == "live":
+        seen = {}
+        for key in log.events:
+            planned = next_task(order, spares, seen, kinds, num_runs)
+            require(planned is not None and ids[planned] == key, "Recorded order differs from the plan")
+            seen[planned] = done[planned]
 
-    gate = None
+    gate = paused = None
+    left = math.inf if stop_after is None else stop_after
 
     def run(task):
         ref = None if task == task.exact else done[task.exact]
         _execute(task, ids[task], instances[task.radius], ref, config, log, authorized, gate)
-        return check(task)
 
-    for task in remaining:
-        if not task.leg:
-            done[task], checks[task] = run(task)
+    for task in order:
+        if not task.leg and task not in done and left > 0:
+            run(task)
+            accept(task)
+            left -= 1
     if config["mode"] == "live" and not replay:
-        gate = DispatchGate(log, config, tasks, done, fresh)
-    stochastic = [task for task in remaining if task.leg]
-    if workers == 1:
-        for task in stochastic:
-            if gate and gate.pause_reason:
+        gate = DispatchGate(log, config, tasks, done, fresh, acknowledge=acknowledge, recovered=recovered)
+    if replay:
+        require(next_task(order, spares, done, kinds, num_runs) is None, "Replay missing scheduled replacements")
+    elif workers == 1:
+        while (task := next_task(order, spares, done, kinds, num_runs)) is not None:
+            if gate and (paused := gate.start_reason(task)):
                 break
-            done[task], checks[task] = run(task)
-    elif stochastic:
+            if left <= 0:
+                break
+            run(task)
+            accept(task)
+            left -= 1
+    else:
+        remaining = [t for t in order if t not in done]
+        queue = iter(remaining if left == math.inf else remaining[:left])
         # Do not pre-queue the entire plan. On interruption only in-flight work can finish.
         with ThreadPoolExecutor(max_workers=workers) as pool:
             pending = {}
-            queue = iter(stochastic)
             while True:
-                while (len(pending) < workers and not (gate and gate.pause_reason)
-                       and (task := next(queue, None)) is not None):
+                while len(pending) < workers and (task := next(queue, None)) is not None:
                     pending[pool.submit(run, task)] = task
                 if not pending:
                     break
                 completed, _ = wait(pending, return_when=FIRST_COMPLETED)
                 for future in completed:
                     task = pending.pop(future)
-                    done[task], checks[task] = future.result()
-    return done, checks, cached, gate
+                    future.result()
+                    accept(task)
+    complete = next_task(order, spares, done, kinds, num_runs) is None
+    return done, checks, cached, kinds, complete, paused
 
 
-def _tables(schedule, done, ids, cached, checks, log, config):
+def _tables(schedule, done, ids, cached, checks, log, config, kinds):
     rows, steps, snapshots = [], [], {}
-    observed = set()
+    observed, used = set(), {}
+    # Select by replicate ID and validity only, before any score is read.
+    for task in sorted((t for t in done if t.leg), key=lambda t: t.replicate):
+        chosen = used.setdefault(task.group(""), [])
+        if done[task].validation_passed and len(chosen) < config["num_runs"]:
+            chosen.append(task)
     for group, task in schedule:
         if task not in done:
             continue
+        selected = not task.leg or task in used[task.group("")]
         res, key = done[task], ids[task]
         row = _result_to_row(group, task.radius, task.budget, task.alpha,
                               task.beta, task.replicate, res)
         row.pop("seed")
+        waited = _waited(log.events[key])
         row.update(execution_id=key, replicate_id=task.replicate, rng_seed=task.rng_seed,
+                   used_in_summary=selected and res.validation_passed, failure=kinds[task],
+                   failure_class=failure_class(kinds[task]) if kinds[task] else None,
+                   wait_sec=waited, runtime_excluding_wait_sec=max(0., res.runtime_sec-waited),
                    backend_mode=config["mode"], reused_row=key in observed,
                    cache_hit=key in cached, validation_sec=log.events[key][-1]["validation_sec"],
                    record_check_sec=checks[task])
         observed.add(key)
         rows.append(row)
-        if group == "exp1_feedback" and task.leg and res.validation_passed:
+        if group == "exp1_feedback" and task.leg and selected:
             for step in res.iterations_history:
                 steps.append(dict(execution_id=key, feedback_mode=res.params["feedback_mode"],
                                   replicate_id=task.replicate, backend_mode=config["mode"],
@@ -368,10 +461,11 @@ def _tables(schedule, done, ids, cached, checks, log, config):
         if task.radius == 15 and task.budget == 15 and res.validation_passed:
             if not task.leg:
                 snapshots[task.method] = res
-            elif task.method == "LEG-Verbal" and task.replicate == 1 and task.alpha in (0., .5):
+            elif task.method == "LEG-Verbal" and task == used[task.group("")][0] and task.alpha in (0., .5):
                 snapshots[f"LEG-Verbal (a={task.alpha})"] = res
     groups = {task.group(name) for name, task in schedule}
-    summary = summarize_runs(rows, list(range(1, config["num_runs"]+1)), groups)
+    first = config["num_runs"]+1
+    summary = summarize_runs(rows, list(range(1, first)), groups, range(first, first+config["max_replacements"]))
     summary["evidence_label"] = LABELS[config["mode"]]
     if config["profile"] != "full" or config["mode"] == "scripted":
         summary["publication_ready"] = False
@@ -383,11 +477,12 @@ def _tables(schedule, done, ids, cached, checks, log, config):
 
 def run_full_benchmark(output_dir: Path, *, mode="archive", profile="full", source=None,
                        num_runs=10, leg_iterations=5, base_seed=100, gemini_model=None,
-                       min_interval_sec=.4, workers=1, authorize_live=False,
+                       min_interval_sec=5., workers=1, authorize_live=False,
                        dry_run=False, stop_after=None, authorization_id=None, dispatch_limit=None,
-                       timeout_ms=None, max_output_tokens=None, failure_limit=None):
+                       timeout_ms=None, max_output_tokens=None, failure_limit=None, daily_limit=None,
+                       recover_interrupted=False, acknowledge_stop=None):
     """Fresh runs always get a new directory. Only explicit source permits resume or replay."""
-    start = time.perf_counter()
+    start = store.ticks()
     root = store.safe_path(output_dir)
     if mode == "archive":
         require(source is None, "Archive replay always uses the pinned historical CSV")
@@ -396,6 +491,11 @@ def run_full_benchmark(output_dir: Path, *, mode="archive", profile="full", sour
     if mode == "live" and authorize_live is not True and not dry_run:
         raise PermissionError("Live mode requires explicit authorization")
     require(type(workers) is int and workers >= 1 and type(dry_run) is bool)
+    require(mode != "live" or workers == 1, "Live mode allows one worker only")
+    require(type(recover_interrupted) is bool and not (recover_interrupted and (source is None or replay)),
+            "Recovery needs an explicit source run to resume")
+    require(acknowledge_stop is None or (mode == "live" and source is not None),
+            "An acknowledgement needs an explicit live source run")
     require(stop_after is None or (type(stop_after) is int and stop_after >= 0 and not replay))
     folder = store.safe_path(source) if source is not None else None
     if replay:
@@ -406,22 +506,26 @@ def run_full_benchmark(output_dir: Path, *, mode="archive", profile="full", sour
                                    cfg["base_seed"], cfg["model"], cfg["min_interval_sec"],
                                    authorization_id=cfg["authorization_id"], dispatch_limit=cfg["dispatch_limit"],
                                    timeout_ms=cfg["timeout_ms"], max_output_tokens=cfg["max_output_tokens"],
-                                   failure_limit=cfg["failure_limit"])
+                                   failure_limit=cfg["failure_limit"], daily_limit=cfg["daily_limit"])
         except KeyError as exc:
             raise ValueError("Missing replay configuration") from exc
     else:
         config = configuration(mode, profile, num_runs, leg_iterations, base_seed, gemini_model, min_interval_sec,
                                authorization_id=authorization_id, dispatch_limit=dispatch_limit,
-                               timeout_ms=timeout_ms, max_output_tokens=max_output_tokens, failure_limit=failure_limit)
+                               timeout_ms=timeout_ms, max_output_tokens=max_output_tokens, failure_limit=failure_limit,
+                               daily_limit=daily_limit)
     plan = schedule(config)
+    spare_plan = replacements(config)
     tasks = list(dict.fromkeys(task for _, task in plan))
+    spares = list(dict.fromkeys(task for _, task in spare_plan))
     instances, protocol = store.frozen_inputs({task.radius for task in tasks})
-    if config["mode"] == "live" and config["profile"] == "full":
-        verify_final_plan(plan, config)
+    if config["mode"] == "live":
+        verify_live_limits(config)
+        if config["profile"] == "full":
+            verify_final_plan(plan, config)
         require(protocol["advice_file_sha256"] == FINAL_ADVICE, "Unapproved advice change")
-    nominal = sum(config["iterations"] * (2 if t.method == "LEG-Verbal" else 1) for t in tasks if t.leg)
-    manifest = dict(protocol=protocol, config=config, schedule_sha256=store.digest(
-        [[group, asdict(task)] for group, task in plan]))
+    nominal = sum(nominal_requests(t, config["iterations"]) for t in tasks)
+    manifest = dict(protocol=protocol, config=config, schedule_sha256=plan_digest(plan, config))
     if folder is not None:
         require(not root.is_relative_to(folder), "Outputs must be outside the source")
         require(store.canonical(store.read_manifest(folder)) ==
@@ -433,14 +537,16 @@ def run_full_benchmark(output_dir: Path, *, mode="archive", profile="full", sour
     if folder is None:
         folder = store.initialize(root, manifest)
     manifest["run_id"] = folder.name
-    ids = execution_ids(manifest, tasks)
-    preprocessing = time.perf_counter()-start
-    read_start = time.perf_counter()
-    with store.journal(folder, readonly=replay) as log:
-        read_sec = time.perf_counter()-read_start
-        done, checks, cached, gate = _run_tasks(tasks, ids, instances, config, log, replay, workers,
-                                                stop_after, authorize_live, source is None)
-        tables = _tables(plan, done, ids, cached, checks, log, config)
+    ids = execution_ids(manifest, tasks + spares)
+    preprocessing = store.ticks()-start
+    read_start = store.ticks()
+    with store.journal(folder, readonly=replay, recover=recover_interrupted) as log:
+        read_sec = store.ticks()-read_start
+        done, checks, cached, kinds, complete, paused = _run_tasks(
+            tasks, spares, ids, instances, config, log, replay, workers, stop_after, authorize_live,
+            source is None, acknowledge_stop)
+        tables = _tables(plan + spare_plan, done, ids, cached, checks, log, config, kinds)
+        failures = Counter(failure_class(k) for k in kinds.values() if k)
         summary = tables["summary"]
         meta = dict(
             mode=mode, backend_mode=config["mode"], source_run_id=folder.name,
@@ -450,7 +556,12 @@ def run_full_benchmark(output_dir: Path, *, mode="archive", profile="full", sour
                 localities_count=instances[15.].num_localities, total_population=instances[15.].total_population),
             publication_ready=bool(summary.publication_ready.all()),
             all_constraints_validated=bool(summary.all_valid.all()),
-            complete=len(done) == len(tasks), planned_executions=len(tasks), unique_executions=len(done),
+            complete=complete, planned_executions=len(tasks), unique_executions=len(done),
+            replacement_executions=sum(t in done for t in spares),
+            technical_failures=failures["technical"], model_failures=failures["model"],
+            other_failures=failures["other"],
+            waiting_sec=math.fsum(_waited(e) for e in log.events.values()),
+            interrupted_recovered=len(log.interrupted),
             scheduled_rows=len(plan), observed_rows=len(tables["raw"]),
             reused_rows=len(tables["raw"])-len(done), cache_hits=len(cached),
             fresh_executions=len(done)-len(cached), failed_executions=sum(
@@ -463,15 +574,17 @@ def run_full_benchmark(output_dir: Path, *, mode="archive", profile="full", sour
             fresh_execution_sec=sum(r.runtime_sec for t, r in done.items() if ids[t] not in cached),
             fresh_requests=sum(e["kind"] == "request" for key, events in log.events.items()
                                if key not in cached for e in events),
-            workers=workers, checkpoint_validation="complete" if len(done) == len(tasks) else "partial", checked_at=store.now(),
+            workers=workers, checkpoint_validation="complete" if complete else "partial", checked_at=store.now(),
         )
         used = sum(e["kind"] == "request" for events in log.events.values() for e in events)
         if config["mode"] == "live":
             require(used <= config["dispatch_limit"], "Dispatch allowance exceeded")
             meta.update(dispatches_used=used, dispatches_remaining=config["dispatch_limit"]-used,
-                        pause_reason=gate.pause_reason if gate and (not meta["complete"]
-                                     or meta["failed_executions"]) else None)
+                        pause_reason=paused)
         meta["nominal_requests"] = nominal
+        meta["plotting"] = store.plotting_identity()
+        meta["model_revisions"] = sorted({e["model_revision"] for events in log.events.values() for e in events
+                                          if e.get("model_revision")})
     meta["fresh_external_attempts"] = meta["fresh_requests"] if meta["provider_mode"] else 0
     if dry_run:
         return dict(meta=dict(meta, dry_run=True), manifest=manifest)

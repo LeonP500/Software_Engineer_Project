@@ -1,4 +1,5 @@
-"""S5A preparation. No network or real credentials."""
+"""S5 preparation. No network or real credentials."""
+import time
 from collections import Counter
 from dataclasses import replace
 from types import SimpleNamespace
@@ -12,13 +13,20 @@ from src.solvers import llm_client
 from scripts.run_toy_example import build_toy_instance
 
 
+def live_config(**changes):
+    return protocol.configuration(**(dict(
+        mode="live", profile="full", num_runs=10, iterations=5, base_seed=None, model=protocol.FINAL_MODEL,
+        interval=5., authorization_id="offline-test", timeout_ms=60000, daily_limit=450,
+        **protocol.FINAL_LIMITS) | changes))
+
+
 def test_frozen_plan():
-    config = protocol.configuration("scripted", "full", 10, 5, None, None, 0)
+    config = live_config()
     plan = protocol.schedule(config)
     details = protocol.verify_final_plan(plan, config)
     assert details == dict(stochastic_configurations=9, repetitions=10, iterations=5,
                            deterministic=15, stochastic=90, executions=105,
-                           nominal_requests=850, rows=142)
+                           nominal_requests=850, rows=142, conditional_replacements=27)
     tasks = set(task for _, task in plan)
     assert Counter(t.method for t in tasks) == {
         "LEG-Verbal": 80, "LEG-Quantitative": 10, "Exact-ILP": 5, "Greedy": 5, "Equity-ILP": 5}
@@ -26,7 +34,7 @@ def test_frozen_plan():
     for broken in (plan[1:], plan+plan[:1], [("changed", plan[0][1]), *plan[1:]]):
         with pytest.raises(ValueError):
             protocol.verify_final_plan(broken, config)
-    for bad in (dict(iterations=6), dict(num_runs=11)):
+    for bad in (dict(iterations=6), dict(num_runs=11), dict(max_replacements=4)):
         with pytest.raises(ValueError):
             protocol.verify_final_plan(plan, config | bad)
 
@@ -64,28 +72,31 @@ def fake(monkeypatch, tmp_path):
         def __init__(self, model, **kwargs):
             self.kwargs = kwargs
 
-        def generate(self, prompt, kind, temperature):
+        def generate(self, prompt, kind):
             calls.append((kind, self.kwargs))
             outcome = outcomes.pop(0) if outcomes else "ok"
             if outcome == "uncertain":
                 raise TimeoutError
             if outcome == "rate":
-                raise llm_client.RateLimit
+                raise llm_client.ProviderError("rate_limit", code=429, quota="minute")
             text = '{"North":2,"Center":2}' if kind == "proposal" else "keep"
-            return SimpleNamespace(text=text if outcome == "ok" else "")
+            return SimpleNamespace(text=text if outcome == "ok" else "", candidates=[
+                SimpleNamespace(finish_reason="STOP")])
 
     monkeypatch.setattr(store, "frozen_inputs", inputs)
     monkeypatch.setattr(llm_client, "GeminiLLMClient", Fake)
-    monkeypatch.setattr(llm_client.time, "sleep", lambda _: None)
+    clock = [0.]
+    monkeypatch.setattr(store, "ticks", lambda: time.perf_counter()+clock[0])
+    monkeypatch.setattr(store, "pause", lambda sec: clock.__setitem__(0, clock[0]+sec))
     monkeypatch.setattr(store, "AUTHORIZATIONS", tmp_path/"auth", raising=False)
     return calls, outcomes
 
 
 def run_fake(root, **changes):
     args = dict(mode="live", profile="demo", num_runs=3, leg_iterations=1, authorize_live=True,
-                gemini_model="gemini-fake", min_interval_sec=0.,
-                authorization_id="test-approval", dispatch_limit=12, timeout_ms=7000,
-                max_output_tokens=256, failure_limit=2)
+                gemini_model=protocol.FINAL_MODEL, min_interval_sec=5.,
+                authorization_id="test-approval", dispatch_limit=36, timeout_ms=7000,
+                max_output_tokens=256, failure_limit=2, daily_limit=450)
     return exp.run_full_benchmark(root, **(args | changes))
 
 
@@ -116,11 +127,12 @@ def test_all_problems_gate_before_first_request(tmp_path, fake, monkeypatch):
     monkeypatch.setattr(store, "frozen_inputs", with_radius)
     monkeypatch.setattr(exp, "run_exact_ilp", fail_last)
     # Stop at the first potential stochastic task, even if the gate regresses.
-    out = run_fake(tmp_path, profile="full", num_runs=10, leg_iterations=5, stop_after=16)
+    out = run_fake(tmp_path, profile="full", num_runs=10, leg_iterations=5, stop_after=16,
+                   **protocol.FINAL_LIMITS)
     assert out["meta"]["unique_executions"] == 15 and not fake[0]
 
 
-@pytest.mark.parametrize("option", ["dispatch_limit", "failure_limit", "timeout_ms", "max_output_tokens"])
+@pytest.mark.parametrize("option", ["dispatch_limit", "failure_limit", "timeout_ms", "max_output_tokens", "daily_limit"])
 def test_no_implicit_limits_or_invalid_values(tmp_path, fake, option):
     for invalid in (None, 0, -1, 1.5, True):
         with pytest.raises(ValueError):
@@ -131,30 +143,29 @@ def test_no_implicit_limits_or_invalid_values(tmp_path, fake, option):
 def test_retry_resume_budget_and_exclusive_authorization(tmp_path, fake):
     calls, outcomes = fake
     outcomes.append("rate")
-    first = run_fake(tmp_path, dispatch_limit=4, stop_after=4)
+    first = run_fake(tmp_path, dispatch_limit=16, stop_after=4)
     assert len(calls) == first["meta"]["dispatches_used"] == 3
-    assert first["meta"]["dispatches_remaining"] == 1
+    assert first["meta"]["dispatches_remaining"] == 13
     assert calls[0][1]["timeout_ms"] == 7000 and calls[0][1]["max_output_tokens"] == 256
     source = first["run_dir"]
     with pytest.raises(ValueError):
-        run_fake(tmp_path, dispatch_limit=5, source=source)
+        run_fake(tmp_path, dispatch_limit=17, source=source)
     with pytest.raises((ValueError, FileExistsError)):
-        run_fake(tmp_path/"elsewhere", dispatch_limit=4)
-    resumed = run_fake(tmp_path, dispatch_limit=4, source=source, workers=2)
-    assert len(calls) == resumed["meta"]["dispatches_used"] == 4
-    assert resumed["meta"]["dispatches_remaining"] == 0
+        run_fake(tmp_path/"elsewhere", dispatch_limit=16)
+    # Another repetition may need 12 attempts. It starts with 13 left, but not with 11 left.
+    resumed = run_fake(tmp_path, dispatch_limit=16, source=source)
+    assert len(calls) == resumed["meta"]["dispatches_used"] == 5
     assert "allowance" in resumed["meta"]["pause_reason"]
-    assert not resumed["meta"]["publication_ready"]
-    run_fake(tmp_path, dispatch_limit=4, source=source)
-    assert len(calls) == 4
+    assert not resumed["meta"]["publication_ready"] and not resumed["meta"]["failed_executions"]
+    run_fake(tmp_path, dispatch_limit=16, source=source)
+    assert len(calls) == 5
 
 
-def test_racing_workers_and_retry_at_last_slot(tmp_path, fake):
-    fake[1].append("rate")
-    out = run_fake(tmp_path, dispatch_limit=1, workers=3)
-    assert len(fake[0]) == out["meta"]["dispatches_used"] == 1
-    assert not out["meta"]["publication_ready"]
-    assert out["meta"]["failed_executions"] >= 1
+def test_one_live_worker_only(tmp_path, fake):
+    for workers in (2, 3):
+        with pytest.raises(ValueError, match="one worker"):
+            run_fake(tmp_path, workers=workers)
+    assert not fake[0]
 
 
 @pytest.mark.parametrize("outcomes,expected", [(["uncertain"], 1), (["empty","empty"], 2)])
@@ -181,7 +192,8 @@ def test_sdk_bounds_wired_to_fake_transport(monkeypatch, tmp_path, fake):
     monkeypatch.setattr(genai, "Client", client)
     monkeypatch.setattr(llm_client, "GeminiLLMClient", SDKTransport)
     with pytest.raises(PermissionError):
-        SDKTransport("gemini-fake", authorized=True, timeout_ms=3000, max_output_tokens=123)
+        SDKTransport("gemini-fake", authorized=True, timeout_ms=3000, max_output_tokens=123,
+                     seed=1, thinking_level="MINIMAL")
     result = run_fake(tmp_path, timeout_ms=3000, max_output_tokens=123, num_runs=1)
     assert result["meta"]["dispatches_used"] == 2 and not result["meta"]["failed_executions"]
     assert configs["options"].timeout == 3000 and configs["options"].retry_options.attempts == 1
@@ -215,12 +227,14 @@ def test_preflight_record_integrity():
     import json
     from pathlib import Path
     saved = json.loads((Path(__file__).resolve().parents[1]/"docs/quality-audit/S5_PREFLIGHT.json").read_bytes())
-    assert saved["schedule_sha256"] == protocol.FINAL_SCHEDULE
-    assert saved["advice_sha256"] == protocol.FINAL_ADVICE
+    # The historical record keeps its own schedule and the unchanged original advice.
+    from src.data_loader import DEFAULT_ADVICE
+    assert saved["schedule_sha256"] == protocol.S5A_SCHEDULE != protocol.FINAL_SCHEDULE
+    assert saved["advice_sha256"] == protocol.S5A_ADVICE == store.sha(DEFAULT_ADVICE.read_bytes())
     assert saved["dataset_sha256"] == store.DATA_SHA
     assert {(c["radius_km"], c["budget"]) for c in saved["cases"]} == {
         (8., 15), (15., 10), (15., 15), (15., 20), (25., 15)}
-    instances, hashes = store.frozen_inputs({8.,15.,25.})
+    instances, hashes = store.frozen_inputs({8.,15.,25.}, advice=DEFAULT_ADVICE)
     assert saved["graphs"] == hashes["graphs"]
     for case in saved["cases"]:
         inst = instances[case["radius_km"]]

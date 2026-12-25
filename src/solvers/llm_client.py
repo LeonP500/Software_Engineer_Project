@@ -7,7 +7,6 @@ import json
 import os
 import random
 import re
-import time
 from abc import ABC, abstractmethod
 from typing import Any
 
@@ -143,23 +142,80 @@ class BaseLLMClient(ABC):
         """Return natural-language reflection feedback for prompt optimization (Step 4)."""
 
 
-class RateLimit(Exception):
-    """The request was explicitly rejected as rate limited."""
+class ProviderError(Exception):
+    """A classified request failure. It never carries the provider message."""
+    def __init__(self, outcome, *, code=None, quota=None, cause="", retry_after=None):
+        super().__init__(outcome)
+        self.outcome, self.code, self.quota = outcome, code, quota
+        self.cause, self.retry_after = cause, retry_after
+
+
+BACKOFF = (10., 20., 40., 60., 60.)  # Seconds before attempts two to six.
+MAX_RETRY_DELAY = 120.
+
+
+def _error_details(exc):
+    """Structured google.rpc details, or an empty list for any other shape."""
+    body = getattr(exc, "details", None)
+    if isinstance(body, dict):
+        body = body.get("error", body)
+        body = body.get("details") if isinstance(body, dict) else None
+    return [d for d in body if isinstance(d, dict)] if isinstance(body, list) else []
+
+
+def classify_failure(exc):
+    """Decide from status codes, structured details and exception types, never from message text."""
+    import httpx2
+
+    code = getattr(exc, "code", None)
+    code = code if type(code) is int else None
+    cause = type(exc).__name__
+    if code is None:
+        # A connect timeout never reached the provider, so it is a connection failure.
+        if isinstance(exc, (httpx2.TimeoutException, TimeoutError)) and not isinstance(exc, httpx2.ConnectTimeout):
+            return ProviderError("timeout", cause=cause)
+        if isinstance(exc, (httpx2.TransportError, ConnectionError)):
+            return ProviderError("connection", cause=cause)
+        return ProviderError("uncertain", cause=cause)
+    details = _error_details(exc)
+    if code == 429:
+        quotas = [str(v.get("quotaId", "")) for d in details if isinstance(d.get("violations"), list)
+                  for v in d["violations"] if isinstance(v, dict)]
+        if any("PerDay" in q for q in quotas):
+            return ProviderError("daily_quota", code=code, quota="day", cause=cause)
+        delay = next((float(m.group(1)) for d in details
+                      if (m := re.fullmatch(r"(\d{1,6}(?:\.\d+)?)s", str(d.get("retryDelay", ""))))), None)
+        return ProviderError("rate_limit", code=code, cause=cause,
+                             quota="minute" if any("PerMinute" in q for q in quotas) else "unspecified",
+                             retry_after=None if delay is None else min(delay, MAX_RETRY_DELAY))
+    if code in (500, 502, 503):
+        return ProviderError("server_error", code=code, cause=cause)
+    if code in (408, 504):
+        return ProviderError("timeout", code=code, cause=cause)
+    # Google reports a bad key as 400 with a structured reason.
+    if code in (401, 403) or any(d.get("reason") == "API_KEY_INVALID" for d in details):
+        return ProviderError("auth", code=code, cause=cause)
+    if 400 <= code < 500:
+        return ProviderError("invalid_request", code=code, cause=cause)
+    return ProviderError("uncertain", code=code, cause=cause)
 
 
 class GeminiLLMClient:
     """One SDK attempt per call. The recording layer controls retries."""
     def __init__(self, model, *, authorized=False, timeout_ms=None, max_output_tokens=None,
-                 gate=None, execution_id=None):
+                 seed=None, thinking_level=None, gate=None, execution_id=None):
         if authorized is not True:
             raise PermissionError("Fresh live execution requires explicit authorization")
-        if any(type(v) is not int or v <= 0 for v in (timeout_ms, max_output_tokens)):
-            raise ValueError("Explicit provider timeout and output bounds required")
+        if any(type(v) is not int or v <= 0 for v in (timeout_ms, max_output_tokens, seed)):
+            raise ValueError("Explicit provider timeout, output bound and seed required")
+        if thinking_level != "MINIMAL":
+            raise ValueError("Unapproved thinking level")
         from src.dispatch import DispatchGate
         if not isinstance(gate, DispatchGate) or not execution_id:
             raise PermissionError("Live transport requires a validated dispatch gate")
         self.gate, self.execution_id = gate, execution_id
-        self.max_output_tokens = max_output_tokens
+        self.settings = dict(max_output_tokens=max_output_tokens, seed=seed)
+        self.thinking_level = thinking_level
         from google import genai
         from google.genai import types
 
@@ -171,19 +227,17 @@ class GeminiLLMClient:
         self._types = types
         self.model = model
 
-    def generate(self, prompt, kind, temperature):
-        self.gate.consume(self.execution_id, kind, text_digest(prompt))
-        cfg = {"temperature": temperature, "max_output_tokens": self.max_output_tokens}
+    def generate(self, prompt, kind):
+        cfg = dict(self.settings, thinking_config=self._types.ThinkingConfig(
+            thinking_level=self._types.ThinkingLevel(self.thinking_level)))
         if kind == "proposal":
             cfg["response_mime_type"] = "application/json"
+        cfg = self._types.GenerateContentConfig(**cfg)
+        self.gate.consume(self.execution_id, kind, text_digest(prompt))
         try:
-            return self._client.models.generate_content(
-                model=self.model, contents=prompt,
-                config=self._types.GenerateContentConfig(**cfg))
+            return self._client.models.generate_content(model=self.model, contents=prompt, config=cfg)
         except Exception as exc:
-            if getattr(exc, "code", None) == 429:
-                raise RateLimit from None
-            raise
+            raise classify_failure(exc) from None
 
 
 def scripted_response(kind, kwargs):
@@ -209,24 +263,39 @@ def _response_metadata(response):
     if not isinstance(revision, str) or not re.fullmatch(r"gemini-[a-zA-Z0-9.\-]+", revision):
         revision = None
     response_id = getattr(response, "response_id", None)
-    return dict(model_revision=revision, usage=tokens or None,
+    candidates = getattr(response, "candidates", None) or [None]
+    finish = getattr(candidates[0], "finish_reason", None)
+    finish = getattr(finish, "name", finish)
+    if not isinstance(finish, str) or not re.fullmatch(r"[A-Z_]{1,40}", finish):
+        finish = None
+    return dict(model_revision=revision, usage=tokens or None, finish_reason=finish,
                 response_id_sha256=text_digest(response_id) if isinstance(response_id, str) else None)
 
 
+def _saved_text(raw):
+    """Keep the full reply for local evidence unless it would store the key."""
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    withheld = bool(key) and key in raw
+    return dict(text=None if withheld else raw, text_withheld=withheld)
+
+
 class RecordedClient(BaseLLMClient):
-    """S4 request log contains bounded metadata and digests, never provider text."""
+    """Request log with bounded metadata and the full reply text, never keys or provider errors."""
     def __init__(self, config, seed, emit, *, authorized=False, gate=None, key=None):
         self.mode = config["mode"]
         self.config = config
+        self.seed = seed
         self.emit = emit
-        self.last = 0.
+        self.wait = lambda backoff: 0.
         self.step = 0
         if self.mode == "live":
             if gate is None or not key or gate.pause_reason:
                 raise ProposalError("No active dispatch allowance")
             self.emit = lambda kind, **data: gate.emit(key, kind, **data)
+            self.wait = gate.wait
             self.live = GeminiLLMClient(config["model"], authorized=authorized, gate=gate, execution_id=key,
-                                        timeout_ms=config["timeout_ms"],
+                                        timeout_ms=config["timeout_ms"], seed=seed,
+                                        thinking_level=config["thinking_level"],
                                         max_output_tokens=config["max_output_tokens"])
             self.backend_name = "gemini:" + config["model"]
         elif self.mode == "simulation":
@@ -239,7 +308,7 @@ class RecordedClient(BaseLLMClient):
 
     def _send(self, kind, prompt, kwargs):
         if self.mode == "live":
-            response = self.live.generate(prompt, kind, self.config["temperature"])
+            response = self.live.generate(prompt, kind)
             return response.text or "", _response_metadata(response)
         if self.mode == "scripted":
             return scripted_response(kind, kwargs), {}
@@ -250,31 +319,34 @@ class RecordedClient(BaseLLMClient):
 
     def _request(self, kind, kwargs):
         prompt = kwargs["prompt" if kind == "proposal" else "reflection_prompt"]
+        backoff = 0.
         for attempt in range(1, self.config["max_attempts"] + 1):
-            wait = self.config["min_interval_sec"] - (time.perf_counter() - self.last)
-            if wait > 0:
-                time.sleep(wait)
+            waited = self.wait(backoff)
             info = dict(operation=kind, iteration=self.step, attempt=attempt)
-            self.emit("request", **info, prompt_sha256=text_digest(prompt))
-            self.last = time.perf_counter()
+            self.emit("request", **info, prompt_sha256=text_digest(prompt), seed=self.seed, waited_sec=waited)
             try:
                 raw, metadata = self._send(kind, prompt, kwargs)
                 if not isinstance(raw, str):
                     raise TypeError("Invalid response text")
-            except RateLimit:
-                final = attempt == self.config["max_attempts"]
-                self.emit("response", **info, outcome="exhausted" if final else "rate_limit")
-                if final:
-                    raise ProposalError("Rate limit retries exhausted") from None
-                if self.mode == "live":
-                    time.sleep(min(20, 2**attempt))
+                evidence = dict(info, **metadata, **_saved_text(raw), response_sha256=text_digest(raw))
+            except Exception as exc:
+                failure = exc if isinstance(exc, ProviderError) else ProviderError(
+                    "uncertain", cause=type(exc).__name__)
+                retry = failure.outcome in ("rate_limit", "server_error")
+                if retry and attempt == self.config["max_attempts"]:
+                    failure.outcome, retry = "exhausted", False
+                self.emit("response", **info, outcome=failure.outcome, code=failure.code,
+                          quota=failure.quota, cause=failure.cause)
+                if not retry:
+                    raise ProposalError(f"Provider request failed: {failure.outcome}") from None
+                backoff = BACKOFF[attempt-1] if failure.retry_after is None else failure.retry_after
                 continue
-            except BaseException as exc:
-                self.emit("response", **info, outcome="uncertain")
-                if not isinstance(exc, Exception):
-                    raise
-                raise ProposalError("Uncertain request outcome, no automatic retry") from None
-            evidence = dict(info, **metadata, response_sha256=text_digest(raw))
+            except BaseException:
+                self.emit("response", **info, outcome="interrupted")
+                raise
+            if metadata.get("finish_reason") == "MAX_TOKENS":
+                self.emit("response", **evidence, outcome="truncated")
+                raise ProposalError("Truncated response")
             if not raw.strip():
                 self.emit("response", **evidence, outcome="empty")
                 raise ProposalError("Empty response")
@@ -290,7 +362,7 @@ class RecordedClient(BaseLLMClient):
                 if (not isinstance(proposal, dict) or proposal.keys() != set(districts)
                         or any(type(v) is not int for v in proposal.values())):
                     raise ProposalError("Invalid district proposal")
-            except ValueError:
+            except (ValueError, RecursionError):
                 self.emit("response", **evidence, outcome="malformed")
                 raise ProposalError("Malformed district proposal") from None
             self.emit("response", **evidence, outcome="ok", proposal=proposal)

@@ -1,459 +1,297 @@
-"""Publication-quality Matplotlib figures and interactive Folium map of Israel."""
+"""Drawing only. It receives finished numbers from src/figure_data.py and returns nothing to a run.
 
+This file is outside the run identity, so it must not select runs, compute metrics or validate.
+"""
 from __future__ import annotations
 
-from pathlib import Path
+import html
+import math
+import textwrap
 
 import folium
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
 
-from src.evaluator import compute_covered_indices, theoretical_guarantee_factor
-from src.publication import LABELS, backend_mode, frame_label
-from src.models import AllocationResult, ProblemInstance
-
-plt.rcParams.update(
-    {
-        "font.size": 10,
-        "axes.titlesize": 11,
-        "axes.labelsize": 10,
-        "legend.fontsize": 8.5,
-        "figure.dpi": 150,
-    }
-)
-
-
-def snapshot_label(snapshots):
-    return LABELS[backend_mode(r.params.get("llm_backend", "deterministic") for r in snapshots.values())]
+INK, MUTED = "#191919", "#4B5563"
+# Colour follows the method in every figure. Hollow marks stay visible where marks coincide.
+STYLE = {
+    "Exact-ILP": dict(color=INK, marker="^", hollow=True, ring=19),
+    "Greedy": dict(color="#6B7280", marker="s", hollow=True, ring=24),
+    "Equity-ILP": dict(color="#00966F", marker="D", hollow=True, ring=14.5),
+    "LEG-Quantitative": dict(color="#F47230", marker="v", hollow=False, ring=7, size=12),
+    "LEG-Verbal": dict(color="#257DE0", marker="o", hollow=False, ring=5),
+    "LEG-Verbal (α=0.5)": dict(color="#257DE0", marker="o", hollow=False, ring=5),
+    "LEG-Verbal (α=0)": dict(color="#257DE0", marker="o", hollow=True, ring=10),
+}
+FONTS = {"font.size": 10, "axes.titlesize": 10.5, "axes.labelsize": 10, "xtick.labelsize": 9.5,
+         "ytick.labelsize": 9.5, "legend.fontsize": 9.5, "figure.dpi": 150, "axes.spines.top": False,
+         "axes.spines.right": False, "axes.edgecolor": MUTED, "text.color": INK, "axes.labelcolor": INK}
+WIDTH = 9.  # Inches. At a 7-inch report width the smallest text still prints near 7 points.
 
 
-def plot_verbal_vs_quantitative(
-    df_iter: pd.DataFrame,
-    df_raw: pd.DataFrame,
-    out_path: Path,
-) -> None:
-    """Figure 1: Convergence over iterations (Verbal vs. Quantitative, like Paper Figs. 5-7)."""
-    if set(df_iter["backend_mode"]) != set(df_raw["backend_mode"]):
-        raise ValueError("Mixed convergence evidence")
-    greedy_row = df_raw[
-        (df_raw["exp_group"] == "exp1_feedback") & (df_raw["method"] == "Greedy")
-    ].iloc[0]
-    opt_cov = greedy_row["opt_coverage"] / 1e6
-    greedy_cov = greedy_row["coverage"] / 1e6
-    greedy_align = greedy_row["advice_alignment"]
-
-    fig, axes = plt.subplots(2, 2, figsize=(11, 7), sharex=True)
-    modes = [("verbal", "Verbal Feedback (LEG)"), ("quantitative", "Quantitative Feedback (Ablation)")]
-
-    for col_idx, (mode, title) in enumerate(modes):
-        sub = df_iter[df_iter["feedback_mode"] == mode]
-        grp = sub.groupby("iteration").agg(
-            cov_mean=("coverage", "mean"),
-            cov_std=("coverage", "std"),
-            align_mean=("advice_alignment", "mean"),
-            align_std=("advice_alignment", "std"),
-        ).fillna(0.0).reset_index()
-
-        x = grp["iteration"].values
-        # Top row: Population Coverage (Millions)
-        ax_top = axes[0, col_idx]
-        ax_top.bar(
-            x,
-            grp["cov_mean"] / 1e6,
-            yerr=grp["cov_std"] / 1e6,
-            capsize=3,
-            color="#3B82F6" if mode == "verbal" else "#6366F1",
-            alpha=0.85,
-            label="Coverage (mean ± std)",
-        )
-        ax_top.axhline(greedy_cov, color="#111827", linestyle="--", linewidth=1.2, label="Greedy Baseline")
-        ax_top.axhline(opt_cov, color="#10B981", linestyle=":", linewidth=1.3, label="Exact-ILP OPT")
-        ax_top.set_title(f"{title} — Population Coverage")
-        ax_top.set_ylabel("Covered Population (Millions)")
-        ax_top.set_ylim(0, max(opt_cov * 1.12, 9.5))
-        ax_top.grid(axis="y", alpha=0.3)
-        ax_top.legend(loc="lower right")
-
-        # Bottom row: Advice Alignment Score [0, 1]
-        ax_bot = axes[1, col_idx]
-        ax_bot.bar(
-            x,
-            grp["align_mean"],
-            yerr=grp["align_std"],
-            capsize=3,
-            color="#EF4444" if mode == "verbal" else "#F59E0B",
-            alpha=0.85,
-            label="Advice Alignment (mean ± std)",
-        )
-        ax_bot.axhline(greedy_align, color="#111827", linestyle="--", linewidth=1.2, label="Greedy Baseline")
-        ax_bot.set_title(f"{title} — Expert Advice Alignment")
-        ax_bot.set_xlabel("Iteration (0 = Initial Greedy)")
-        ax_bot.set_ylabel("Advice Alignment Score g_eval [0–1]")
-        ax_bot.set_ylim(0, 1.05)
-        ax_bot.set_xticks(x)
-        ax_bot.grid(axis="y", alpha=0.3)
-        ax_bot.legend(loc="lower right")
-
-    fig.suptitle(
-        frame_label(df_raw) + " · " + "Israel Emergency Facilities (b=15, R=15 km, α=0.0, β=1.0): Verbal vs. Quantitative Feedback",
-        fontsize=12,
-        fontweight="bold",
-    )
-    plt.tight_layout()
-    fig.savefig(out_path, bbox_inches="tight")
-    plt.close(fig)
+def _name(name):
+    return name.replace("(a=0.0)", "(α=0)").replace("(a=0.5)", "(α=0.5)")
 
 
-def plot_alpha_tradeoff(df_raw: pd.DataFrame, out_path: Path) -> None:
-    """Figure 2: Coverage & Advice Alignment across alpha in {0, 0.25, 0.5, 0.75, 1.0} (Paper Fig. 8)."""
-    sub = df_raw[df_raw["exp_group"] == "exp2_alpha"]
-    grp = sub.groupby("alpha").agg(
-        cov_mean=("coverage", "mean"),
-        cov_std=("coverage", "std"),
-        align_mean=("advice_alignment", "mean"),
-        align_std=("advice_alignment", "std"),
-        opt_cov=("opt_coverage", "first"),
-    ).fillna(0.0).reset_index()
-
-    alphas = grp["alpha"].values
-    opt_cov_m = grp["opt_cov"].iloc[0] / 1e6
-    bounds_m = [theoretical_guarantee_factor(a, 1.0) * opt_cov_m for a in alphas]
-
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.3))
-    x_pos = np.arange(len(alphas))
-    labels = ["Greedy (n=1)" if a == 1 else f"{a:g}" for a in alphas]
-
-    # Left: Coverage vs alpha + theoretical bound
-    ax1.bar(
-        x_pos,
-        grp["cov_mean"] / 1e6,
-        yerr=grp["cov_std"] / 1e6,
-        capsize=4,
-        color="#2563EB",
-        alpha=0.85,
-        label="Coverage (mean ± sample SD where available)",
-    )
-    ax1.plot(
-        x_pos,
-        bounds_m,
-        color="#DC2626",
-        marker="o",
-        linewidth=2,
-        linestyle="--",
-        label="Theorem 4.1 Bound: (1 - e^-α) OPT",
-    )
-    ax1.axhline(opt_cov_m, color="#059669", linestyle=":", linewidth=1.6, label="Exact-ILP OPT")
-    ax1.set_xticks(x_pos)
-    ax1.set_xticklabels(labels)
-    ax1.set_xlabel("Guarantee Parameter α (β = 1.0)")
-    ax1.set_ylabel("Covered Population (Millions)")
-    ax1.set_title("Population Coverage vs. α (with Theoretical Guarantee)")
-    ax1.set_ylim(0, opt_cov_m * 1.15)
-    ax1.grid(axis="y", alpha=0.3)
-    ax1.legend(loc="lower right")
-
-    # Right: Advice Alignment vs alpha
-    ax2.bar(
-        x_pos,
-        grp["align_mean"],
-        yerr=grp["align_std"],
-        capsize=4,
-        color="#E11D48",
-        alpha=0.85,
-        label="Alignment (mean ± sample SD where available)",
-    )
-    ax2.set_xticks(x_pos)
-    ax2.set_xticklabels(labels)
-    ax2.set_xlabel("Guarantee Parameter α (β = 1.0)")
-    ax2.set_ylabel("Advice Alignment Score g_eval [0–1]")
-    ax2.set_title("Expert Advice Alignment vs. α")
-    ax2.set_ylim(0, 1.05)
-    ax2.grid(axis="y", alpha=0.3)
-    ax2.legend(loc="upper right")
-
-    fig.suptitle(
-        frame_label(df_raw) + " · " + "Controllable Coverage–Alignment Trade-Off as α Increases (Israel, b=15, R=15 km)",
-        fontsize=12,
-        fontweight="bold",
-    )
-    plt.tight_layout()
-    fig.savefig(out_path, bbox_inches="tight")
-    plt.close(fig)
+def _error(value):
+    return math.nan if value is None else value
 
 
-def plot_budget_and_radius_comparison(df_raw: pd.DataFrame, out_path: Path) -> None:
-    """Figure 3: Multi-method comparison across Budgets (b=10,15,20) and Radii (R=8,15,25 km)."""
-    fig, axes = plt.subplots(1, 3, figsize=(13.5, 4.4))
-
-    method_colors = {
-        "Exact-ILP": "#059669",
-        "Greedy": "#6B7280",
-        "Equity-ILP": "#7C3AED",
-        "LEG-Quantitative": "#F59E0B",
-        "LEG-Verbal": "#2563EB",
-    }
-
-    # Panel A: Pareto frontier (Coverage % vs Advice Alignment at R=15km, b=15)
-    ax = axes[0]
-    b15 = df_raw[(df_raw["exp_group"].isin(["exp1_feedback", "exp3_budget"])) & (df_raw["budget"] == 15) & (df_raw["radius_km"] == 15.0)]
-    for (method, alpha), grp in b15.groupby(["method", "alpha"]):
-        label = f"{method} (α={alpha:g})" if "LEG" in method else method
-        color = method_colors.get(method, "#111827")
-        marker = "D" if "ILP" in method else ("s" if method == "Greedy" else "o")
-        ax.errorbar(
-            grp["coverage_pct"].mean(),
-            grp["advice_alignment"].mean(),
-            xerr=grp["coverage_pct"].std() if len(grp) > 1 else 0.0,
-            yerr=grp["advice_alignment"].std() if len(grp) > 1 else 0.0,
-            fmt=marker,
-            markersize=8,
-            capsize=3,
-            color=color,
-            label=label,
-        )
-    ax.set_xlabel("Population Coverage (% of Israel)")
-    ax.set_ylabel("Advice Alignment Score g_eval [0–1]")
-    ax.set_title("A. Coverage–Alignment Trade-Off (b=15, R=15 km)")
-    ax.grid(True, alpha=0.3)
-    ax.legend(fontsize=7.5, loc="lower left")
-
-    # Panel B: Budget sensitivity (b = 10, 15, 20)
-    ax = axes[1]
-    sub_b = df_raw[df_raw["exp_group"] == "exp3_budget"]
-    for method in ["Exact-ILP", "Greedy", "Equity-ILP", "LEG-Quantitative", "LEG-Verbal"]:
-        m_sub = sub_b[sub_b["method"] == method]
-        if m_sub.empty:
-            continue
-        g = m_sub.groupby("budget").agg(
-            align_m=("advice_alignment", "mean"),
-            align_s=("advice_alignment", "std"),
-        ).fillna(0.0).reset_index()
-        ax.errorbar(
-            g["budget"],
-            g["align_m"],
-            yerr=g["align_s"],
-            marker="o",
-            linewidth=2,
-            capsize=3,
-            color=method_colors[method],
-            label=method,
-        )
-    ax.set_xticks([10, 15, 20])
-    ax.set_xlabel("Facility Budget b (Stations)")
-    ax.set_ylabel("Advice Alignment Score g_eval [0–1]")
-    ax.set_title("B. Alignment Across Budgets (R=15 km, α=0.5)")
-    ax.set_ylim(0.2, 1.05)
-    ax.grid(True, alpha=0.3)
-    ax.legend(fontsize=7.5, loc="lower right")
-
-    # Panel C: Radius sensitivity (R = 8, 15, 25 km) — Coverage % & Equity Gini
-    ax = axes[2]
-    sub_r = df_raw[df_raw["exp_group"] == "exp4_radius"]
-    for method in ["Exact-ILP", "Greedy", "Equity-ILP", "LEG-Verbal"]:
-        m_sub = sub_r[sub_r["method"] == method]
-        if m_sub.empty:
-            continue
-        g = m_sub.groupby("radius_km").agg(
-            cov_m=("coverage_pct", "mean"),
-            cov_s=("coverage_pct", "std"),
-        ).fillna(0.0).reset_index()
-        ax.errorbar(
-            g["radius_km"],
-            g["cov_m"],
-            yerr=g["cov_s"],
-            marker="s",
-            linewidth=2,
-            capsize=3,
-            color=method_colors[method],
-            label=method,
-        )
-    ax.set_xticks([8, 15, 25])
-    ax.set_xlabel("Coverage Radius R (km)")
-    ax.set_ylabel("Population Coverage (%)")
-    ax.set_title("C. Coverage Across Response Radii (b=15, α=0.5)")
-    ax.set_ylim(45, 102)
-    ax.grid(True, alpha=0.3)
-    ax.legend(fontsize=7.5, loc="lower right")
-
-    fig.suptitle(
-        frame_label(df_raw) + " · " + "Comparative Evaluation Across Methods, Budgets, and Response Radii",
-        fontsize=12,
-        fontweight="bold",
-    )
-    plt.tight_layout()
-    fig.savefig(out_path, bbox_inches="tight")
-    plt.close(fig)
+def _top(rows, mean, sd, scale=1.):
+    return max(r[mean] + (r[sd] or 0.) for r in rows) / scale
 
 
-def plot_spatial_and_district_comparison(
-    instance: ProblemInstance,
-    snapshots: dict[str, AllocationResult],
-    out_path: Path,
-) -> None:
-    """Figure 4: Static geographic map of Israel + district distribution (Paper Fig. 9 analog)."""
-    fig, (ax_map, ax_bar) = plt.subplots(1, 2, figsize=(11.5, 5.5), gridspec_kw={"width_ratios": [1.05, 1.2]})
-
-    # Spatial scatter of the current instance and selected facilities
-    lons = [loc.lon for loc in instance.localities]
-    lats = [loc.lat for loc in instance.localities]
-    pops = np.array([loc.population for loc in instance.localities], dtype=float)
-    sizes = 4 + 35 * (pops / pops.max()) ** 0.5
-
-    ax_map.scatter(lons, lats, s=sizes, c="#CBD5E1", alpha=0.65, edgecolors="none", label=f"Localities (N={instance.num_localities:,})")
-
-    styles = [
-        ("Exact-ILP", "#059669", "^", 95),
-        ("LEG-Verbal (a=0.5)", "#2563EB", "D", 85),
-        ("LEG-Verbal (a=0.0)", "#DC2626", "o", 70),
-    ]
-    for name, color, marker, sz in styles:
-        if name not in snapshots:
-            continue
-        res = snapshots[name]
-        sel_lons = [instance.localities[i].lon for i in res.selected_indices]
-        sel_lats = [instance.localities[i].lat for i in res.selected_indices]
-        ax_map.scatter(
-            sel_lons,
-            sel_lats,
-            s=sz,
-            c=color,
-            marker=marker,
-            edgecolors="white",
-            linewidths=0.8,
-            alpha=0.92,
-            zorder=5,
-            label=f"{name} (cov={res.coverage_pct:.1f}%, g={res.advice_alignment:.2f})",
-        )
-
-    ax_map.set_xlabel("Longitude (°E)")
-    ax_map.set_ylabel("Latitude (°N)")
-    ax_map.set_title("Spatial Placement of 15 Emergency Stations (R=15 km)")
-    ax_map.set_aspect("equal", adjustable="box")
-    ax_map.grid(True, alpha=0.25)
-    ax_map.legend(loc="lower right", fontsize=7.5)
-
-    # Right: Grouped district allocation bar chart
-    districts = instance.districts
-    x = np.arange(len(districts))
-    bar_methods = [
-        ("Exact-ILP", "#059669"),
-        ("Equity-ILP", "#7C3AED"),
-        ("LEG-Verbal (a=0.5)", "#2563EB"),
-        ("LEG-Verbal (a=0.0)", "#DC2626"),
-    ]
-    present = [(m, c) for m, c in bar_methods if m in snapshots]
-    w = 0.8 / max(1, len(present))
-    for idx, (name, color) in enumerate(present):
-        vals = [snapshots[name].district_allocation.get(d, 0) for d in districts]
-        offset = (idx - (len(present) - 1) / 2.0) * w
-        ax_bar.bar(x + offset, vals, width=w, color=color, alpha=0.88, label=name)
-
-    ax_bar.set_xticks(x)
-    ax_bar.set_xticklabels(districts, rotation=22, ha="right")
-    ax_bar.set_ylabel("Allocated Emergency Stations (Count)")
-    ax_bar.set_title("Per-District Station Allocation Comparison (b=15)")
-    ax_bar.grid(axis="y", alpha=0.3)
-    ax_bar.legend(loc="upper right", fontsize=8)
-
-    fig.suptitle(
-        snapshot_label(snapshots) + " · " + "Spatial & Regional Allocation Patterns Across Israel's 7 Districts",
-        fontsize=12,
-        fontweight="bold",
-    )
-    plt.tight_layout()
-    fig.savefig(out_path, bbox_inches="tight")
-    plt.close(fig)
+def _figure(height, title, note, rows, cols, **kwargs):
+    fig, axes = plt.subplots(rows, cols, figsize=(WIDTH, height), layout="constrained", **kwargs)
+    fig.get_layout_engine().set(h_pad=.08, w_pad=.08)
+    fig.suptitle(title, fontsize=12, fontweight="bold")
+    fig.supxlabel("\n".join(textwrap.wrap(note, 125)), fontsize=9, color=MUTED)
+    return fig, axes
 
 
-def build_interactive_israel_map(
-    instance: ProblemInstance,
-    snapshots: dict[str, AllocationResult],
-    out_html: Path,
-) -> None:
-    """Create an interactive Folium HTML map with toggleable method layers for class presentation."""
-    label = snapshot_label(snapshots)
-    budgets = {r.params["effective_budget"] for r in snapshots.values()}
-    if len(budgets) != 1:
-        raise ValueError("Mixed map budgets")
-    budget = budgets.pop()
-    m = folium.Map(location=[31.78, 35.05], zoom_start=8, tiles="OpenStreetMap")
+def _legend_row(fig, axes, handles, labels):
+    """Give the legend its own row, so it cannot cover marks, titles or notes."""
+    rows, cols = axes[0, 0].get_gridspec().get_geometry()
+    cell = fig.add_subplot(axes[0, 0].get_gridspec()[rows-1, :])
+    cell.axis("off")
+    cell.legend(handles, labels, loc="center", ncols=2, frameon=False, borderaxespad=0)
+    for ax in axes[-1]:
+        ax.remove()
 
-    # Background sample of top 250 populated localities for visual context
-    bg_layer = folium.FeatureGroup(name="Major Israeli Localities (Population)", show=True)
-    for loc in sorted(instance.localities, key=lambda x: -x.population)[:250]:
+
+def _grid(ax, axis="y"):
+    ax.grid(axis=axis, alpha=.3)
+    ax.set_axisbelow(True)
+
+
+def _line(ax, x, y, error, style, label, **kwargs):
+    ax.errorbar(x, y, yerr=error, color=style["color"], marker=style["marker"], markersize=style.get("size", 8), capsize=3,
+                markerfacecolor="none" if style["hollow"] else style["color"], markeredgewidth=1.6,
+                zorder=4 if style["hollow"] else 3, label=label, **kwargs)
+
+
+def feedback_figure(data):
+    """Figure 1: verbal and quantitative feedback over the iterations."""
+    c = data["convergence"]
+    fig, axes = _figure(7., f"{data['label']} · Verbal and quantitative feedback (b=15, R=15 km, α=0, β=1)",
+                        data["notes"]["means"], 3, 2, height_ratios=[1, 1, .16])
+    both = [r for rows in c["modes"].values() for r in rows]
+    for col, (mode, method) in enumerate((("verbal", "LEG-Verbal"), ("quantitative", "LEG-Quantitative"))):
+        rows, color = c["modes"][mode], STYLE[method]["color"]
+        x = [r["iteration"] for r in rows]
+        for row, (kind, scale, reference) in enumerate((("coverage", 1e6, c["greedy_coverage"]),
+                                                        ("alignment", 1., c["greedy_alignment"]))):
+            ax = axes[row, col]
+            ax.bar(x, [r[f"{kind}_mean"]/scale for r in rows], yerr=[_error(r[f"{kind}_sd"])/scale for r in rows],
+                   capsize=3, width=.7, color=color, ecolor=INK, label=f"{method}, mean ± sample SD")
+            ax.axhline(reference/scale, color=STYLE["Greedy"]["color"], linestyle="--", linewidth=1.4, label="Greedy")
+            if kind == "coverage":
+                ax.axhline(c["opt_coverage"]/scale, color=INK, linestyle=":", linewidth=1.6, label="Exact-ILP optimum")
+            top = max(_top(both, f"{kind}_mean", f"{kind}_sd", scale),
+                      c["opt_coverage"]/scale if kind == "coverage" else 1.)
+            ax.set_ylim(0, top*1.06)
+            ax.set_title(f"{method}: {'population coverage' if kind == 'coverage' else 'advice alignment'}")
+            ax.set_xticks(x)
+            _grid(ax)
+        axes[1, col].set_xlabel("Iteration (0 = initial Greedy)")
+    axes[0, 0].set_ylabel("Covered population\n(millions of residents)")
+    axes[1, 0].set_ylabel("Advice alignment\n(score, 0 to 1)")
+    handles = {}
+    for ax in axes[0]:
+        handles.update({label: handle for handle, label in zip(*ax.get_legend_handles_labels())})
+    _legend_row(fig, axes, handles.values(), handles.keys())
+    return fig
+
+
+def alpha_figure(data):
+    """Figure 2: coverage with its proven lower bound, and alignment, for each alpha."""
+    rows, c = data["alpha"], data["convergence"]
+    fig, axes = _figure(5.2, f"{data['label']} · Coverage and advice alignment by α (b=15, R=15 km, β=1)",
+                                 data["notes"]["means"], 2, 2, height_ratios=[1, .16])
+    left, right = axes[0]
+    x = range(len(rows))
+    names = [f"{r['alpha']:g}" + (f"\n(Greedy, n={r['n']})" if r["method"] == "Greedy" else "") for r in rows]
+    for ax, kind, scale in ((left, "coverage", 1e6), (right, "alignment", 1.)):
+        for method in ("LEG-Verbal", "Greedy"):
+            own = [(i, r) for i, r in enumerate(rows) if r["method"] == method]
+            ax.bar([i for i, _ in own], [r[f"{kind}_mean"]/scale for _, r in own],
+                   yerr=[_error(r[f"{kind}_sd"])/scale for _, r in own], width=.7, capsize=3, ecolor=INK,
+                   color=STYLE[method]["color"],
+                   label="LEG-Verbal, mean ± sample SD" if method == "LEG-Verbal" else "Greedy, deterministic")
+        ax.set_xticks(list(x), names)
+        ax.set_xlabel("Guarantee parameter α")
+        _grid(ax)
+    left.plot(x, [r["bound"]/1e6 for r in rows], color=INK, marker="o", markersize=8, markeredgecolor="white",
+              linewidth=2, linestyle="--", label=r"Theorem 4.1 lower bound, $(1-e^{-\alpha})\,$OPT", clip_on=False, zorder=5)
+    left.axhline(c["opt_coverage"]/1e6, color=INK, linestyle=":", linewidth=1.6, label="Exact-ILP optimum (OPT)")
+    left.set_ylim(0, max(_top(rows, "coverage_mean", "coverage_sd", 1e6), c["opt_coverage"]/1e6)*1.06)
+    right.set_ylim(0, max(_top(rows, "alignment_mean", "alignment_sd"), 1.)*1.06)
+    left.set_ylabel("Covered population\n(millions of residents)")
+    right.set_ylabel("Advice alignment (score, 0 to 1)")
+    left.set_title("Population coverage")
+    right.set_title("Advice alignment")
+    _legend_row(fig, axes, *left.get_legend_handles_labels())
+    return fig
+
+
+def comparison_figure(data):
+    """Figure 3: all methods, then sensitivity to budget and radius."""
+    fig, axes = _figure(7.4, f"{data['label']} · Comparison across methods, budgets and radii", data["notes"]["means"], 2, 2)
+    ax, handles = axes[0, 0], {}
+    for r in data["tradeoff"]:
+        name = f"{r['method']} (α={r['alpha']:g})" if r["method"] == "LEG-Verbal" else r["method"]
+        _line(ax, [r["coverage_pct_mean"]], [r["alignment_mean"]], [_error(r["alignment_sd"])], STYLE[name],
+              name + (" (α=0)" if name == "LEG-Quantitative" else ""), xerr=[_error(r["coverage_pct_sd"])], linestyle="none")
+    ax.margins(.08)
+    ax.set_xlabel("Coverage (% of represented population)")
+    ax.set_ylabel("Advice alignment (score, 0 to 1)")
+    ax.set_title("A. Coverage and alignment (b=15, R=15 km)")
+    _grid(ax, "both")
+    handles.update({label: handle for handle, label in zip(*ax.get_legend_handles_labels())})
+    handles = {label: handle.lines[0] for label, handle in handles.items()}  # Marker only.
+    panels = ((axes[0, 1], "budget", "budget", "alignment", 5., "Facility budget b (stations)",
+               "Advice alignment (score, 0 to 1)", "B. Alignment by budget (R=15 km, LEG α=0.5)"),
+              (axes[1, 0], "radius", "radius_km", "coverage_pct", 7., "Coverage radius R (km)",
+               "Coverage (% of represented population)", "C. Coverage by radius (b=15, LEG α=0.5)"))
+    for ax, key, variable, kind, spacing, xlabel, ylabel, title in panels:
+        methods = [m for m in ("Exact-ILP", "Greedy", "Equity-ILP", "LEG-Verbal")
+                   if any(r["method"] == m for r in data[key])]
+        for i, method in enumerate(methods):
+            rows = sorted((r for r in data[key] if r["method"] == method), key=lambda r: r[variable])
+            shift = (i-(len(methods)-1)/2)*spacing*.09
+            _line(ax, [r[variable]+shift for r in rows], [r[f"{kind}_mean"] for r in rows],
+                  [_error(r[f"{kind}_sd"]) for r in rows], STYLE[method], method, linewidth=1.4)
+        ax.set_xticks(sorted({r[variable] for r in data[key]}))
+        ax.margins(.08)
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel(ylabel)
+        ax.set_title(title)
+        _grid(ax)
+    cell = axes[1, 1]
+    cell.axis("off")
+    cell.legend(handles.values(), handles.keys(), loc="upper left", frameon=False, title="Methods",
+                alignment="left", title_fontsize=10, labelspacing=.5)
+    cell.text(.03, .02, "Error bars show ± sample SD.\nExact-ILP, Greedy and Equity-ILP are\ndeterministic, so they have none.\n"
+              "Points in B and C are shifted sideways so\nthat equal values stay visible.\nVertical axes in A, B and C do not start at zero.",
+              transform=cell.transAxes, fontsize=9.5, color=MUTED, va="bottom")
+    return fig
+
+
+def spatial_figure(data):
+    """Figure 4: one map per method, so no selected site can hide another method's site."""
+    maps = data["map"]
+    shown = [n for n in ("Exact-ILP", "Equity-ILP", "LEG-Verbal (a=0.5)", "LEG-Verbal (a=0.0)") if n in maps["methods"]]
+    fig = plt.figure(figsize=(WIDTH, 9.2), layout="constrained")
+    fig.get_layout_engine().set(h_pad=.08, w_pad=.06)
+    grid = fig.add_gridspec(2, len(shown), height_ratios=[1.75, 1])
+    fig.suptitle(f"{maps['label']} · Selected sites and stations per district (b={maps['budget']}, "
+                 f"R={maps['radius_km']:g} km)", fontsize=12, fontweight="bold")
+    fig.supxlabel("\n".join(textwrap.wrap(data["notes"]["single"] + " Coverage is % of represented population.", 125)),
+                  fontsize=9, color=MUTED)
+    places = maps["localities"]
+    lat = [p["lat"] for p in places]
+    largest = max(p["population"] for p in places)
+    first = None
+    for i, name in enumerate(shown):
+        ax = first = fig.add_subplot(grid[0, i], sharex=first, sharey=first)
+        method, style = maps["methods"][name], STYLE[_name(name)]
+        ax.scatter([p["lon"] for p in places], lat, s=[3+30*(p["population"]/largest)**.5 for p in places],
+                   c="#C3C9D3", linewidths=0, rasterized=True)
+        ax.scatter([s["lon"] for s in method["sites"]], [s["lat"] for s in method["sites"]], s=60, zorder=5,
+                   marker=style["marker"], linewidths=1.6, edgecolors=style["color"] if style["hollow"] else "white",
+                   facecolors="none" if style["hollow"] else style["color"])
+        ax.set_aspect(1/math.cos(math.radians((min(lat)+max(lat))/2)))
+        ax.set_title(f"{_name(name)}\ncoverage {method['coverage_pct']:.1f}%\nalignment {method['alignment']:.2f}")
+        ax.set_xticks([34.5, 35.5])
+        ax.set_xlabel("Longitude (°E)")
+        ax.tick_params(labelleft=i == 0)
+        ax.grid(alpha=.25)
+        if i == 0:
+            ax.set_ylabel("Latitude (°N)")
+    ax = fig.add_subplot(grid[1, :])
+    width = .84/len(shown)
+    for i, name in enumerate(shown):
+        style = STYLE[_name(name)]
+        x = [j+(i-(len(shown)-1)/2)*width for j in range(len(maps["districts"]))]
+        counts = [maps["methods"][name]["districts"][d] for d in maps["districts"]]
+        faint = name == "LEG-Verbal (a=0.0)"
+        bars = ax.bar(x, counts, width=width*.9, label=_name(name), linewidth=1.3, edgecolor=style["color"],
+                      facecolor="white" if faint else style["color"], hatch="////" if faint else None)
+        ax.bar_label(bars, [str(c) for c in counts], padding=2, fontsize=9)
+    ax.set_xticks(range(len(maps["districts"])), [textwrap.fill(d, 9) for d in maps["districts"]])
+    ax.set_ylim(0, max(max(maps["methods"][n]["districts"].values()) for n in shown)*1.15)
+    ax.yaxis.get_major_locator().set_params(integer=True)
+    ax.set_ylabel("Stations (count)")
+    ax.set_xlabel("District")
+    _grid(ax)
+    ax.legend(loc="lower center", bbox_to_anchor=(.5, 1.), ncols=len(shown), frameon=False)
+    return fig
+
+
+def interactive_map(data):
+    """Folium map. Rings of different sizes keep a site visible when several methods choose it."""
+    maps = data["map"]
+    places = maps["localities"]
+    view = folium.Map(tiles=None, control_scale=True, zoom_snap=.25)
+    folium.TileLayer("OpenStreetMap", control=False).add_to(view)
+    bounds = [[f(p[k] for p in places) for k in ("lat", "lon")] for f in (min, max)]
+    view.fit_bounds(bounds, padding=(0, 36))
+    background = folium.FeatureGroup(name=f"All {len(places):,} localities, sized by population")
+    for p in places:
         folium.CircleMarker(
-            location=[loc.lat, loc.lon],
-            radius=max(2.0, min(9.0, (loc.population / 120000.0) ** 0.5 * 5)),
-            color="#64748B",
-            fill=True,
-            fill_opacity=0.35,
-            weight=0.5,
-            popup=f"<b>{loc.name_en}</b> ({loc.name_he})<br>District: {loc.district}<br>"
-            f"Population: {loc.population:,}<br>Elderly 65+: {loc.elderly_65plus:,}",
-        ).add_to(bg_layer)
-    bg_layer.add_to(m)
-
-    palette = {
-        "Exact-ILP": ("#059669", False),
-        "Greedy": ("#4B5563", False),
-        "Equity-ILP": ("#7C3AED", False),
-        "LEG-Verbal (a=0.5)": ("#2563EB", True),
-        "LEG-Verbal (a=0.0)": ("#DC2626", True),
-    }
-
-    for name, res in snapshots.items():
-        color, show_default = palette.get(name, ("#111827", False))
-        layer_title = (
-            f"{label} | {name} | Cov: {res.coverage_pct:.1f}% | Align: {res.advice_alignment:.2f} | "
-            f"Gini: {res.equity_gini:.2f}"
-        )
-        fg = folium.FeatureGroup(name=layer_title, show=show_default)
-        for idx in res.selected_indices:
-            loc = instance.localities[idx]
-            cov_pop = int(sum(instance.localities[c].population for c in instance.coverage_sets[idx]))
-            # Coverage radius circle
-            folium.Circle(
-                location=[loc.lat, loc.lon],
-                radius=instance.coverage_radius_km * 1000.0,
-                color=color,
-                weight=1.2,
-                fill=True,
-                fill_opacity=0.10,
-            ).add_to(fg)
-            # Facility marker
+            [p["lat"], p["lon"]], radius=max(1.5, min(9., (p["population"]/120000)**.5*5)), color="#64748B",
+            weight=.5, fill=True, fill_opacity=.35, tooltip=html.escape(p["name_en"]),
+            popup=(f"<b>{html.escape(p['name_en'])}</b> ({html.escape(p['name_he'])})<br>District: {p['district']}<br>"
+                   f"Population: {p['population']:,} residents<br>Aged 65+: {p['elderly']:,} residents")).add_to(background)
+    background.add_to(view)
+    for name, method in maps["methods"].items():
+        style, title = STYLE[_name(name)], html.escape(_name(name))
+        symbol = "○" if style["hollow"] else "●"
+        group = folium.FeatureGroup(show=name.startswith("LEG-"), name=(
+            f"<span style='color:{style['color']};font-size:16px'>{symbol}</span> <b>{title}</b><br>"
+            f"{method['coverage_pct']:.1f}% covered, alignment {method['alignment']:.2f}, Gini {method['gini']:.2f}"))
+        for s in method["sites"]:
+            folium.Circle([s["lat"], s["lon"]], radius=maps["radius_km"]*1000, color=style["color"], weight=1,
+                          fill=True, fill_opacity=.06, interactive=False).add_to(group)
+        for s in method["sites"]:
             folium.CircleMarker(
-                location=[loc.lat, loc.lon],
-                radius=7,
-                color="white",
-                weight=1.5,
-                fill=True,
-                fill_color=color,
-                fill_opacity=0.95,
-                popup=(
-                    f"<b>[{name}] {loc.name_en}</b> ({loc.name_he})<br>"
-                    f"District: {loc.district} ({loc.subdistrict})<br>"
-                    f"Local Pop: {loc.population:,} | Elderly 65+: {loc.elderly_65plus:,}<br>"
-                    f"Catchment ({instance.coverage_radius_km:g} km): {cov_pop:,} residents"
-                ),
-            ).add_to(fg)
-        fg.add_to(m)
+                [s["lat"], s["lon"]], radius=style["ring"], color=style["color"], weight=2.5,
+                fill=not style["hollow"], fill_color=style["color"], fill_opacity=.95,
+                tooltip=f"{title}: {html.escape(s['name_en'])}",
+                popup=(f"<b>{title}: {html.escape(s['name_en'])}</b> ({html.escape(s['name_he'])})<br>"
+                       f"District: {s['district']} ({html.escape(s['subdistrict'])})<br>"
+                       f"Population: {s['population']:,} residents, {s['elderly']:,} aged 65+<br>"
+                       f"Within {maps['radius_km']:g} km: {s['catchment']:,} residents")).add_to(group)
+        group.add_to(view)
+    folium.LayerControl(collapsed=False).add_to(view)
+    note = html.escape(data["notes"]["single"])
+    view.get_root().html.add_child(folium.Element(
+        "<style>.leaflet-control-layers{font-size:13px;max-width:min(350px,45vw)}"
+        ".leaflet-control-layers label{white-space:normal}.leaflet-popup-content{font-size:13px}</style>"
+        "<div style='position:fixed;bottom:44px;left:12px;z-index:9999;max-width:min(290px,40vw);"
+        "background:rgba(255,255,255,.95);padding:10px 14px;border-radius:8px;border:1px solid #CBD5E1;"
+        "font:13px/1.45 Arial,sans-serif;color:#191919'>"
+        f"<b>{maps['label']} · LEG-Israel</b><br>{len(places):,} localities, {maps['total_population']:,} "
+        f"represented residents<br>Budget b={maps['budget']} stations, radius R={maps['radius_km']:g} km<br>"
+        "Coverage is a share of represented residents. Alignment and Gini run from 0 to 1.<br>"
+        f"Turn methods on or off at the top right.<br>{note}</div>"))
+    return view
 
-    folium.LayerControl(collapsed=False).add_to(m)
 
-    # Add clean title legend overlay
-    title_html = (
-        '<div style="position: fixed; bottom: 20px; left: 20px; z-index: 9999; '
-        'background: rgba(255,255,255,0.94); padding: 10px 14px; border-radius: 8px; '
-        'border: 1px solid #CBD5E1; font-family: Arial, sans-serif; font-size: 12px; '
-        'box-shadow: 0 2px 6px rgba(0,0,0,0.15);">'
-        f'<b>{label} · LEG-Israel</b><br>'
-        f'Dataset: {instance.num_localities:,} localities ({int(instance.total_population):,} pop) | '
-        f'Budget b={budget} | Radius R={instance.coverage_radius_km:g} km<br>'
-        'Toggle available methods in the top-right menu.'
-        '</div>'
-    )
-    m.get_root().html.add_child(folium.Element(title_html))
-    m.save(str(out_html))
+FIGURES = {
+    "fig1_verbal_vs_quantitative.png": feedback_figure,
+    "fig2_alpha_tradeoff.png": alpha_figure,
+    "fig3_budget_and_radius_comparison.png": comparison_figure,
+    "fig4_spatial_and_district_comparison.png": spatial_figure,
+}
+
+
+def draw_all(data, folder):
+    """Write every figure and the map from finished figure data."""
+    with plt.rc_context(FONTS):
+        for filename, build in FIGURES.items():
+            fig = build(data)
+            fig.savefig(folder/filename)
+            plt.close(fig)
+    interactive_map(data).save(str(folder/"israel_allocation_map.html"))
