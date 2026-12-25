@@ -86,15 +86,15 @@ The original table above is the baseline assessment and is deliberately retained
 | D07 | PARTIAL | Closing summary must reflect corrected model, results, limits, contributions, AI and references; S6. |
 | D08 | PARTIAL | Code/tests, frozen inputs and graph/export infrastructure reviewed; final ZIP contents and acquisition instructions require clean-extraction verification. |
 | D09 | PARTIAL | README revised for corrected workflow; final platform/commands, dependencies, outputs and reproduction instructions must be rechecked S6–S7. |
-| D10 | PARTIAL | Reproducible run protocol and historical artifacts exist; corrected final results/parameters, figures and presented deck pending. |
+| D10 | PARTIAL | Reproducible run protocol and historical artifacts exist; corrected final results/parameters, figures and presented deck pending. Live runs currently send and record no provider seed; the proposal is open in [S5B_DECISIONS.md](S5B_DECISIONS.md), section 4a. |
 | M01 | PASS | S1 frozen locality model, greenfield scope, candidate/demand eligibility and limitations explicit; explain in final report. |
-| M02 | PARTIAL | S3 common hard cardinality constraints and weighted Equity policy corrected; soft advice scores documented; confirm advice provenance and weight/threshold rationale. |
+| M02 | PARTIAL | S3 common hard cardinality constraints and weighted Equity policy corrected; soft advice scores documented; confirm advice provenance and weight/threshold rationale, listed as open in [S5B_DECISIONS.md](S5B_DECISIONS.md), section 4c. |
 | M03 | PASS | S2 coverage, normalized advice rule mean and scoring/rounding specified and checked; disclose proxy limits and lack of expert validation. |
 | M04 | PASS | S2 scripted Algorithm 1 loop, final iterate and proposal/realization verified; S4 reproducibility checks. Live performance remains unverified. |
 | M05 | PASS | S2 constructed Table 1 trace 10,4,3=17, cutoff and theorem assumptions documented; independent additional 5,490 cases passed. Historical report must be corrected. |
-| M06 | PARTIAL | S3 independent validation and S5A solver certificates/formulations support alternatives; final report and genuine individual contributions still pending. |
+| M06 | PARTIAL | S3 independent validation and S5A solver certificates/formulations support alternatives; Claude Code re-solved all five problems at 901c085, 10/10 certificates with zero gap ([record](S5B_DECISIONS.md)); final report and genuine individual contributions still pending. |
 | M07 | PASS | Modular data, solver, validator, evaluation, protocol, run store and dispatch code. Refresh diagram S6. |
-| M08 | PASS | Hand-verified toy and edge cases, malicious/corrupt records and independent small-set checks. B native suite 145 passed; independent 142 executable cases through a direct harness, not native pytest. |
+| M08 | PASS | Hand-verified toy and edge cases, malicious/corrupt records and independent small-set checks. B native suite 145 passed; independent 142 executable cases through a direct harness, not native pytest. Claude Code native rerun at 901c085: 145 passed, toy passed ([record](S5B_DECISIONS.md)). |
 | M09 | PARTIAL | S3–S5A validation, failure preservation, aggregation and bounded dispatch checks passed offline. Revalidate every final observation and report failures. |
 | X01 | PASS | Testable feedback, alpha, budget and radius questions; independent real Israeli data; clinical/proxy limitations disclosed. |
 | X02 | PARTIAL | S1 1,219-site freeze, source files/graph fingerprints and exclusion ledger; demographic date and age-table reuse terms uncertain; confirm advice authorship and final input distributions. |
@@ -109,6 +109,6 @@ The original table above is the baseline assessment and is deliberately retained
 | T02 | UNVERIFIED | Required 3–5 minutes per student plus questions; timed rehearsal, roles and whole-system understanding pending. |
 | T03 | PARTIAL | Shared audit branch, documented stages and work log now exist; both students must confirm actual substantive contributions. |
 | T04 | PARTIAL | S1 source manifests and paper references; finish citations, reuse terms, advice provenance, external code sources and final bibliography. |
-| T05 | PARTIAL | Stage notes document AI-assisted changes and checks. CLAUDE.md establishes shared handoff rules; Claude's actual work and human verification must be recorded only when performed. Confirm all tools, tasks and checks in the final report; no fabricated provenance/results. |
+| T05 | PARTIAL | Stage notes document AI-assisted changes and checks. CLAUDE.md establishes shared handoff rules; Claude Code's handoff verification and documentation work are recorded in [S5B_DECISIONS.md](S5B_DECISIONS.md), with human verification pending. Confirm all tools, tasks and checks in the final report; no fabricated provenance/results. |
 
 **Update rule:** every task must record affected rows with precise evidence and remaining limitations, retain baseline history, and update the living project status. No overall grade prediction or unsupported certification.
