@@ -109,6 +109,6 @@ The original table above is the baseline assessment and is deliberately retained
 | T02 | UNVERIFIED | Required 3–5 minutes per student plus questions; timed rehearsal, roles and whole-system understanding pending. |
 | T03 | PARTIAL | Shared audit branch, documented stages and work log now exist; both students must confirm actual substantive contributions. |
 | T04 | PARTIAL | S1 source manifests and paper references; finish citations, reuse terms, advice provenance, external code sources and final bibliography. |
-| T05 | PARTIAL | Stage notes document AI-assisted changes and checks; confirm actual assistance and human checks in final report, no fabricated provenance/results. |
+| T05 | PARTIAL | Stage notes document AI-assisted changes and checks. CLAUDE.md establishes shared handoff rules; Claude's actual work and human verification must be recorded only when performed. Confirm all tools, tasks and checks in the final report; no fabricated provenance/results. |
 
 **Update rule:** every task must record affected rows with precise evidence and remaining limitations, retain baseline history, and update the living project status. No overall grade prediction or unsupported certification.

@@ -64,6 +64,7 @@ Append every completed task here, newest first. Include the date, actor/tool, sc
 
 | Date | Actor / event | Evidence and disposition |
 |---|---|---|
+| 2026-12-25 | ChatGPT — Claude handoff preparation | Added CLAUDE.md importing AGENTS.md and linked it in README; updated the AI-disclosure tracking row without changing its status. Documentation-only; no new experiment, source/data or implementation changes. Claude installation, subscription login, initial verification and actual Claude work remain unverified until the team completes them. S5B remains on hold. |
 | 2026-12-25 | ChatGPT — documentation synchronization | Added living status, agent workflow, current matrix dispositions and README entry point. Implementation snapshot remains b6f0346; no algorithm, dataset, historical artifact or live run changes. |
 | 2026-12-25 | Adham / Codex B — publication, as reported and verified remotely | Approved implementation commit b6f0346 published to audit branch with owner authorization for public repository. Native 145/145 previously reported; frozen hash preserved. The remote branch existed at b6f0346 before this documentation update. `main` unchanged at that check. Public visibility and unresolved reuse restrictions require care; no keys or private data should be added. |
 | 2026-12-24–25 | Codex B and ChatGPT — S0–S5A | See stage evidence above. Local preparation and independent review complete; genuine API execution and final course deliverables remain on hold. |

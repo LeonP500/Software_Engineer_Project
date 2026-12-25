@@ -11,6 +11,7 @@
 - [PROJECT_STATUS.md](PROJECT_STATUS.md): shared handoff for Leon and Adham, completed fixes, reasons, evidence, blockers and remaining work.
 - [Correction plan](docs/quality-audit/CORRECTION_PLAN.md) and [requirements matrix](docs/quality-audit/REQUIREMENTS_MATRIX.md): acceptance criteria and current requirement dispositions.
 - [AGENTS.md](AGENTS.md): mandatory verification and documentation workflow for every task.
+- [CLAUDE.md](CLAUDE.md): Claude Code handoff, importing the same shared rules; no separate scientific plan.
 
 The corrected implementation has passed offline preflight; the final experiment results and course submission are **not ready**. Historical outputs are not final evidence. Budget is $0; no external requests without verified free access and explicit authorization.
 
