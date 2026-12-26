@@ -42,7 +42,7 @@ All values below are **our scenario assumptions**, not estimates from data.
 |---|---|---|
 | Residents aged 65+ (Equity-ILP) | Count 3 times | Assumed to need emergency care more often |
 | Residents of North and South (Equity-ILP) | Count 2 times | Gives the periphery priority |
-| Ten advice scores | Equal weight | No evidence for ranking one advisor above another. The paper also uses a plain sum [1, Eq. 2] |
+| Ten advice scores | Equal weight per sentence | Our simple choice. The four advisor roles have 3, 3, 2 and 2 sentences, so 30%, 30%, 20% and 20% of the score. The paper also uses a plain sum [1, Eq. 2] |
 | North + South; Tel Aviv + Center | At least 45%; at most 30% | Smaller gap between center and periphery |
 | Every district; largest gap | At least 1; at most 4 | Every district is represented, without extreme imbalance |
 | North; Haifa; Jerusalem; Center | At least 3; 2; 2; 2 | Many small localities; older residents and hills; readiness in the capital; large population |
@@ -73,13 +73,13 @@ The Equity-ILP weights multiply: a resident aged 65+ in the North counts 6 times
 - **Setting:** new stations in Israel, not upgrades in three Ethiopian regions. Localities replace map grid cells.
 - **Distance:** a straight-line radius of 8, 15 or 25 km, not two hours of walking. It ignores roads, traffic and terrain.
 - **No existing stations:** our plans do not extend the real network.
-- **5 iterations:** the paper shows 10. Our present justification is practical: 10 iterations would need 1,700 requests instead of 850, before retries, against a free limit of 500 a day.
+- **5 iterations:** the paper shows 10. Our present justification is practical: 10 iterations would need 1,700 requests instead of 850, before retries, and our account showed a free limit of 500 a day.
 - **β = 1 heuristic not used:** for β = 1, the paper gives the model a partial greedy plan and skips GuidedGreedy [1, Remark 2]. We also use β = 1, but always run GuidedGreedy from an empty plan, as in the paper's Algorithm 1.
 - **One round:** we did not build the paper's version for budgets over several years.
 - **Advice:** 10 sentences with fixed scoring rules, not 20 with a scoring function written by a language model. We average the scores. The paper sums them.
 - **Language model:** Gemini 3.5 Flash-Lite, not Gemini 2.5 Flash.
 - **Protected picks:** we protect exactly ⌈α*b*⌉ picks. The paper's printed condition can check one more. The guarantee holds in both cases.
-- **Repair:** our code corrects totals and district limits, and enforces the paper's limit of two moved facilities per round.
+- **Repair:** our code corrects totals and district limits. It limits the model's district proposal to at most two stations moved between districts per round, compared with the previous plan. GuidedGreedy may still change more exact sites. In the final run, 22 of 450 rounds changed three sites.
 
 ### 2.5 Software components
 
@@ -132,7 +132,7 @@ LEG uses β = 1 and 5 iterations. Tests of stations and radius use LEG-Verbal wi
 - **Coverage:** residents within the radius of a station, in people or as % of all residents in the data.
 - **Advice score:** average of the ten advice scores, from 0 to 1, no unit.
 - **Gini:** inequality of the district coverage rates, no unit, 0 means equal.
-- **Running time:** seconds per run, with and without our planned waiting between requests and before retries. Both include the time the model takes to answer.
+- **Running time:** seconds per run, with and without our planned waiting between requests and before retries. Both include client setup, the model's answers and saving the evidence, but not loading data or the separate validation. Deterministic methods were timed once.
 
 ### 3.5 Results
 
@@ -165,35 +165,35 @@ LEG uses β = 1 and 5 iterations. Tests of stations and radius use LEG-Verbal wi
 
 ### 3.6 Analysis
 
-**Following the advice costs some coverage.** In the base case, LEG-Verbal with α = 0.5 scores 0.064 above Greedy on advice and covers 0.97 percentage points less, about 107,000 residents. Against Exact-ILP it gains 0.052 and loses 1.82 points, about 199,000 residents. In our experiment, no LEG run covered more residents than Greedy.
+**Following the advice costs some coverage.** In the base case, LEG-Verbal with α = 0.5 beats Greedy by 0.064 on advice but covers 0.97 percentage points less, about 107,000 residents. Against Exact-ILP it gains 0.052 and loses 1.82 points, about 199,000 residents. In our experiment, no LEG run covered more than Greedy.
 
-**When is each method better?** Exact-ILP is best when only coverage matters. Greedy reached at least 98.8% of the best coverage in every setting, in under 0.1 seconds. LEG had the highest average advice score with 15 and 20 stations and at every radius. With 20 stations its gain over Greedy was small: 0.952 against 0.937.
+**When is each method better?** Exact-ILP is best when only coverage matters. Greedy reached at least 98.8% of the best coverage in every setting, in under 0.1 seconds. For 10 and 20 stations and for 8 and 25 km, we tested only LEG-Verbal with α = 0.5. Its average advice score beat the three methods without a model with 15 and 20 stations and at every radius. With 20 stations the gain over Greedy was small: 0.952 against 0.937.
 
-**A surprising case: 10 stations.** Here LEG-Verbal is worse than Exact-ILP on both goals. It covers 87.2% against 90.3%, and scores 0.852 against 0.892. This happened in all 10 runs.
+**A surprising case: 10 stations.** Here LEG-Verbal with α = 0.5 is worse than Exact-ILP on both goals. It covers 87.2% against 90.3%, and scores 0.852 against 0.892. This happened in all 10 runs.
 
-**How much better could the score be?** In an *extra offline analysis added after the run*, we checked every way to divide the stations among the districts, ignoring coverage. The highest possible scores are 0.905, 0.972 and 0.979 for 10, 15 and 20 stations. LEG-Verbal averaged 0.852, 0.956 and 0.952.
+**How much better could the score be?** In an *extra offline analysis added after the run*, we checked every division of the stations among the districts, ignoring coverage. The highest possible scores are 0.905, 0.972 and 0.979 for 10, 15 and 20 stations. LEG-Verbal with α = 0.5 averaged 0.852, 0.956 and 0.952.
 
-**Most of the gain comes early, but the plans do not settle.** In eight of the nine configurations, iteration 1 gave about 85% or more of the final gain in advice score. The exception is 20 stations, where iteration 1 gave no gain. Still, 72 of the 80 final verbal runs changed the plan in the last iteration. LEG returns its last plan, which is not always its best one.
+**Most of the gain comes early, but the plans do not settle.** In eight of nine configurations, iteration 1 gave about 85% or more of the final gain in advice score. With 20 stations it gave none. Still, 72 of the 80 final verbal runs changed the plan in the last iteration. LEG returns its last plan, not always its best one.
 
-**One real run.** This is LEG-Verbal in the base case with α = 0, replicate 1. Iteration 1 moved one station from North to Haifa. The score rose from 0.892 to 0.958, and 28,495 fewer residents were covered. The model's feedback included: "For the next iteration, move 1 facility back from Haifa to the North district to restore its count to 5 …". Iteration 2 did so, and the score returned to 0.892. The next feedback asked for at least 2 stations in Center, which already had 3. This is one run, not proof of a cause.
+**One real run.** This is LEG-Verbal in the base case with α = 0, replicate 1. Iteration 1 moved one station from North to Haifa. The score rose from 0.892 to 0.958, and coverage fell by 28,495 residents. The model then wrote: "For the next iteration, move 1 facility back from Haifa to the North district to restore its count to 5 …". Iteration 2 did so, and the score returned to 0.892. The next feedback asked for at least 2 stations in Center, which had 3. This is one run, not proof of a cause.
 
-**Verbal or quantitative feedback?** All 10 quantitative runs ended with the same plan. Its advice score was slightly higher than the verbal average, 0.958 against 0.954, with higher coverage. The paper found the opposite order for advice: verbal feedback scored higher there [1, Section 5.2]. Our comparison is not a fair test of wording alone, because only LEG-Quantitative sees its own score. The two versions also use 5 and 10 requests per run.
+**Verbal or quantitative feedback?** All 10 quantitative runs ended with the same plan. Its advice score was slightly above the verbal average, 0.958 against 0.954, with higher coverage. In the paper, verbal feedback scored higher on advice [1, Section 5.2]. This is not a fair test of wording alone: only LEG-Quantitative sees its own score, and it uses 5 requests per run instead of 10.
 
-**α had no clear effect.** From α = 0 to 0.75, the averages stay between 93.8% and 94.9% coverage and between 0.945 and 0.956 in score, without a steady trend. The paper reports more coverage and a lower score as α grows. The guarantee held in all 90 runs but is far below the results. It promises 0% to 53% of the best coverage for these α values, while our lowest run reached 92.7%.
+**We saw no steady trend across the α values we tested.** From α = 0 to 0.75, the averages stay between 93.8% and 94.9% coverage and between 0.945 and 0.956 in score. The paper reports more coverage and a lower score as α grows. The guarantee held in all 90 runs but is far below the results. It promises 0% to 53% of the best coverage here, while our lowest run reached 92.7%.
 
-**Equity-ILP helps some districts and hurts another.** Compared with Exact-ILP in the base case, coverage rises from 92.3% to 93.1% in the North and from 88.0% to 92.7% in the South. In Judea & Samaria, which gets no extra regional weight, it falls from 82.5% to 62.6%. The Gini index gets worse, from 0.036 to 0.058. The pattern is not the same in every setting: with 20 stations, the South also loses slightly. Among the plans in Figure 4, only Equity-ILP has a station near Eilat, at the southern tip.
+**Equity-ILP helps some districts and hurts another.** In the base case, compared with Exact-ILP, coverage rises from 92.3% to 93.1% in the North and from 88.0% to 92.7% in the South. In Judea & Samaria, which has no extra weight, it falls from 82.5% to 62.6%. The Gini index gets worse, from 0.036 to 0.058. But with 20 stations, the South also loses slightly. In Figure 4, only Equity-ILP has a station near Eilat.
 
 ![Figure 4](../final/results/fig4_maps.png)
 
 **Figure 4.** Sites chosen in the base case. The run with α = 0 is the one described above.
 
-**Tel Aviv rarely gets a station.** One advice sentence asks for a station in every district. Only 14 of the 90 LEG runs placed one in Tel Aviv, and no other method did. Its residents were still at least 99.8% covered in the plans of the other methods, by stations in nearby districts.
+**Tel Aviv rarely gets a station.** One advice sentence asks for a station in every district. Only 14 of the 90 LEG runs placed one in Tel Aviv, and no other method did. In the other methods' plans, stations nearby still covered at least 99.8% of its residents.
 
-**Ties at 25 km.** Several plans reach the best possible coverage. Exact-ILP and Equity-ILP both cover 10,954,116 residents with different plans, and score 0.681 and 0.625. The ILP advice score there depends on which plan the solver returns, so the large gap to LEG in Figure 3D should be read with care.
+**Ties at 25 km.** Several plans reach the best possible coverage. Exact-ILP and Equity-ILP both cover 10,954,116 residents with different plans, and score 0.681 and 0.625. The ILP score there depends on which plan the solver returns, so read the large gap to LEG in Figure 3D with care.
 
-**Running time.** With waiting, a LEG-Verbal run took 66 to 75 seconds on average. Without it, the average was 15 to 20 seconds. The ILPs took 0.2 to 20 seconds, depending on the setting.
+**Running time.** A LEG-Verbal run took 66 to 75 seconds on average with waiting and 15 to 20 without it. The ILPs took 0.2 to 20 seconds.
 
-**Limits.** We tested one country, one set of advice written for this project, and one language model on two days. The advice score is our own formula, not a judgment by experts. Distances are straight lines. We changed one variable at a time, so we cannot say how variables act together. We ran no statistical tests. These findings describe our experiment and are not general claims about LEG.
+**Limits.** We tested one country, one set of advice written for this project, and one language model on two days. The advice score is our own formula, not a judgment by experts. Distances are straight lines. The data leaves out 137,394 registered residents. Of these, 93,448 (68%) are in the South, 5.6% of its registered residents, so results for the South need care. We changed one variable at a time, so we cannot say how they act together. We ran no statistical tests. These findings describe our experiment, not LEG in general.
 
 ## 4. Summary
 
@@ -218,14 +218,14 @@ Separate components load the data, choose sites, calculate the measures, check e
 We changed α, the number of stations, the radius and the type of feedback, with 10 valid runs for each LEG configuration. In our experiment:
 
 - With 15 stations and 15 km, LEG-Verbal (α = 0.5) raised the advice score from Greedy's 0.892 to 0.956. It covered about 107,000 fewer residents, or 0.97 percentage points.
-- With 10 stations, LEG-Verbal was worse than Exact-ILP on both goals.
+- With 10 stations, LEG-Verbal (α = 0.5) was worse than Exact-ILP on both goals.
 - Most of the gain in advice score usually came in the first iteration, but many plans still changed in the last one.
-- α had no clear effect, and coverage was far above the guarantee.
+- We saw no steady trend across the α values we tested. Coverage was far above the guarantee.
 - Equity-ILP helped the North and South in the base case, but coverage in Judea & Samaria fell.
 
 ### 4.6 Limitations and conclusions
 
-On average, LEG followed the advice better than the other methods with 15 and 20 stations, for a small loss of coverage. It was not better in every case. When only coverage matters, Exact-ILP is the right choice, and Greedy comes close in far less time. These conclusions hold for one country, one set of advice, one language model and our own score. The advice is a scenario, not official policy, so the plans are not recommendations for real stations.
+With 15 and 20 stations, LEG-Verbal with α = 0.5 followed the advice better on average than the three methods without a model, for a small loss of coverage. With 10 stations it did not. When only coverage matters, Exact-ILP is the right choice, and Greedy comes close in far less time. These conclusions hold for one country, one set of advice, one language model and our own score. The data leaves out 5.6% of the South's registered residents, so results there need care. The advice is a scenario, not official policy, so the plans are not recommendations for real stations.
 
 **Future work.** LEG returns its last plan, even when an earlier one was better. It could return its best plan instead. We did not test this.
 
@@ -244,14 +244,14 @@ On average, LEG followed the advice better than the other methods with 15 and 20
 | Claude and Claude Code | Independent checks, final protocol code, figures, report drafts and slides |
 | Gemini 3.5 Flash-Lite | Part of the method: suggests district numbers and writes feedback |
 
-**How the output was checked.** 242 automatic tests pass. The full experiment was rehearsed with a fake provider before the real run. Separate code, also written with AI, recalculated coverage, advice score and Gini for every saved plan from the raw log, and all values matched. Checks by the students: Leon [TO CONFIRM], Adham [TO CONFIRM].
+**How the output was checked.** 275 automatic tests pass. The full experiment was rehearsed with a fake provider before the real run. Separate code, also written with AI, recalculated coverage, advice score and Gini for all 645 saved plans from the raw log, and all values matched. Checks by the students: Leon [TO CONFIRM], Adham [TO CONFIRM].
 
 ### Sources
 
 1. Y. Trabelsi, G. Xiong, F. Getnet, S. Verguet and M. Tambe. "Health Facility Location in Ethiopia: Leveraging LLMs to Integrate Expert Knowledge into Algorithmic Planning". AAMAS 2026, pp. 929–937. https://doi.org/10.65109/AIFQ1928
 2. G. L. Nemhauser, L. A. Wolsey and M. L. Fisher. "An analysis of approximations for maximizing submodular set functions—I". Mathematical Programming 14(1), 1978, pp. 265–294.
-3. Population and Immigration Authority, Israel. Residents by locality and age group, and the list of localities. data.gov.il. Archived copies are included with the project.
-4. Central Bureau of Statistics, Israel. Localities 2024: map layer and locality file. www.cbs.gov.il. Accessed 24 December 2026.
+3. Population and Immigration Authority, Israel. "Residents in Israel by localities and age groups" and "List of localities in Israel" (titles translated). Archived copies, original download date unknown, checked on 24 December 2026. https://data.gov.il/api/3/action/datastore_search?resource_id= with the resource IDs 64edd0ee-3d5d-43ce-8562-c336c24dbc1f and 5c78e9fa-c2e2-4771-93ff-7f400a12f7ba
+4. The Central Bureau of Statistics (CBS), `Localities_2024.gdb.zip`, `bycode2024.xlsx` and `bycode2025.xlsx`, 24 December 2026, available online: https://www.cbs.gov.il/he/publications/DocLib/2019/ishuvim/bycode2024.xlsx (all links are in `source_manifest.json`), copied and distributed as is according to the CBS license at https://www.cbs.gov.il/en/Pages/Enduser-license.aspx. Our dataset was built from these files.
 5. SciPy 1.18.1, function `scipy.optimize.milp`, which uses the HiGHS solver.
 
 ---
@@ -259,9 +259,9 @@ On average, LEG followed the advice better than the other methods with 15 and 20
 ## Claims we could not verify (remove before submission)
 
 1. **Origin of the advice.** The project files say that Leon reported the drafting with Antigravity/Gemini. The original prompt is missing.
-2. **Reasons for the weights.** The 3×, 2× and equal-weight reasons were written down after the values were chosen. The reasons for the advice limits come from the advice sentences. Leon still needs to confirm them.
+2. **Reasons for the weights.** The 3× and 2× reasons were written down after the values were chosen. The equal weight per sentence is our simple choice. The reasons for the advice limits come from the advice sentences. Leon still needs to confirm them.
 3. **Facts behind the advice.** We have no source showing that residents aged 65+ need emergency care more often or faster, that the Haifa hills slow ambulances, or that Negev and Arava distances justify the chosen limit.
-4. **Population date.** The date of the register is unknown, and it can include people living abroad. The number is not an official population estimate. The reuse license of the age table is also unclear.
+4. **Population date.** The date of the register is unknown, and it can include people living abroad. The number is not an official population estimate. The age table's own page could not be opened, so its reuse permission is UNVERIFIED. See `docs/quality-audit/S8_AUDIT_CORRECTIONS.md`.
 5. **Five iterations.** The request limit is our present justification. We found no record of the original reason. The limit of 500 a day was read by Adham in the provider account, not checked by the program.
 6. **The paper's full prompts.** They are in an extended version that we did not read, so other prompt differences are possible.
 7. **The 1 − 1/e result.** We took it from the main paper, which cites [2]. We did not read [2] itself.
