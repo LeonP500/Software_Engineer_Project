@@ -58,11 +58,15 @@ def load_numbers(folder=RESULTS):
         people, share, share_sd, score, score_sd = (float(v) if v else 0. for v in found.pop())
         return dict(people=people, share=share, share_sd=share_sd, score=score, score_sd=score_sd)
     points = {"Exact-ILP": pick("Exact-ILP"), "Greedy": pick("Greedy"), "Equity-ILP": pick("Equity-ILP"),
-              "LEG-Verbal": pick("LEG-Verbal", alpha=.5), "LEG-Quantitative": pick("LEG-Quantitative", alpha=0.)}
+              "LEG-Verbal": pick("LEG-Verbal", alpha=.5), "LEG-Verbal, alpha 0": pick("LEG-Verbal", alpha=0.),
+              "LEG-Quantitative": pick("LEG-Quantitative", alpha=0.)}
     for budget in (15, 20):
         leg = pick("LEG-Verbal", budget, .5)["score"]
         if any(pick(m, budget)["score"] >= leg for m in ("Exact-ILP", "Greedy", "Equity-ILP")):
             raise SystemExit("ERROR: the conclusion about 15 and 20 stations does not match the results.")
+    words, numbers = points["LEG-Verbal, alpha 0"], points["LEG-Quantitative"]
+    if words["score"] >= numbers["score"] or words["share"] >= numbers["share"]:
+        raise SystemExit("ERROR: the comparison of the two kinds of feedback does not match the results.")
     leg, exact = pick("LEG-Verbal", 10, .5), pick("Exact-ILP", 10)
     if leg["score"] >= exact["score"] or leg["share"] >= exact["share"]:
         raise SystemExit("ERROR: the conclusion about 10 stations does not match the results.")
@@ -79,6 +83,7 @@ def notes_text(n):
     """What each speaker says, in simple spoken Hebrew."""
     start, up, back = (f"{s:.3f}" for s in n["scores"])
     price = n["points"]["Greedy"]["people"] - n["points"]["LEG-Verbal"]["people"]
+    words, numbers = n["points"]["LEG-Verbal, alpha 0"], n["points"]["LEG-Quantitative"]
     return [
         "שלום לכולם. אנחנו ליאון ואדהם, והפרויקט שלנו נקרא LEG-Israel. השאלה שלנו פשוטה: אם אפשר לפתוח רק מספר קטן "
         "של תחנות חירום רפואיות, איפה כדאי למקם אותן? בדקנו שיטה ממאמר חדש, שמשלבת אלגוריתם רגיל עם מודל שפה. "
@@ -123,13 +128,15 @@ def notes_text(n):
         "כלומר, ויתרנו על קצת כיסוי כדי ללכת לפי ההצעה, אבל ההגנה שמרה על הבחירה הגדולה. הצעדים האלה מופיעים גם "
         "בטבלה 1 במאמר.",
 
-        "זה הגרף המרכזי. לרוחב רואים את הכיסוי: כמה אחוזים מהתושבים נמצאים ברדיוס של תחנה. לגובה רואים את ציון העצות. "
-        "למעלה וימינה זה טוב יותר. הצירים לא מתחילים מאפס, כדי שנראה את ההבדלים.\n"
-        "למטה מימין נמצאות השיטות שלא קוראות את העצות. הכיסוי שלהן מעל 95 אחוז, והציון בערך 0.9. למעלה נמצאות שתי "
-        "הגרסאות של LEG, עם ציון של בערך 0.96.\n"
-        f"מה המחיר? LEG-Verbal עם אלפא חצי מכסה בערך {price/1000:.0f} אלף תושבים פחות מ־Greedy. זו קצת פחות מנקודת אחוז "
-        "אחת. כל נקודה של LEG היא ממוצע של עשר הרצות, והקווים מראים את הפיזור.\n"
-        "אצלנו הגרסה עם המספרים יצאה קצת טובה יותר. אבל זו לא השוואה נקייה, כי רק היא רואה את הציון שלה.",
+        "זה הגרף המרכזי. לרוחב רואים את הכיסוי, ולגובה את ציון העצות. למעלה וימינה זה טוב יותר. הצירים לא מתחילים "
+        "מאפס.\n"
+        "למטה מימין נמצאות השיטות שלא קוראות את העצות: כיסוי מעל 95 אחוז, וציון בערך 0.9. למעלה נמצאות שתי הגרסאות "
+        "של LEG, עם ציון של בערך 0.96.\n"
+        f"מה המחיר? LEG-Verbal עם אלפא חצי מכסה בערך {price/1000:.0f} אלף תושבים פחות מ־Greedy, קצת פחות מנקודת אחוז.\n"
+        "שתי הנקודות של LEG בגרף הן עם אלפא שונה, ולכן לא משווים ביניהן את המשוב. את המשוב משווים רק באלפא אפס. שם "
+        f"המשוב במילים קיבל כיסוי {words['share']:.2f} אחוז וציון {words['score']:.3f}, והמשוב במספרים {numbers['share']:.2f} "
+        f"ו־{numbers['score']:.3f}. גם זו לא השוואה נקייה: רק הגרסה עם המספרים רואה את הציון שלה, והיא משתמשת בחמש "
+        "בקשות למודל במקום עשר.",
 
         f"עכשיו משהו שהפתיע אותנו. זו הרצה אמיתית אחת של LEG-Verbal. בהתחלה הציון היה {start}. בסבב הראשון המודל "
         f"העביר תחנה אחת מהצפון לחיפה. הציון עלה ל־{up}, והכיסוי ירד ב־{n['lost']:,.0f} תושבים.\n"
@@ -137,10 +144,10 @@ def notes_text(n):
         f"ל־{back}. המשוב הבא ביקש לפחות שתי תחנות במחוז המרכז, אף על פי שכבר היו שם שלוש.\n"
         "כלומר, בהרצה הזאת המודל לא היה עקבי, ולכן חשוב לבדוק אותו. זו הרצה אחת, והיא לא מוכיחה למה זה קרה.",
 
-        "לסיכום. עם 15 ו־20 תחנות, LEG הקשיב לעצות טוב יותר בממוצע, במחיר קטן בכיסוי. עם 10 תחנות, Exact-ILP היה טוב "
-        "יותר גם בכיסוי וגם בעצות.\n"
-        "יש גם מגבלות. מדדנו מרחק בקו אווירי ולא זמן נסיעה. העצות והציון הם שלנו. ובדקנו מודל שפה אחד. בהמשך אפשר "
-        "להחזיר את התוכנית הטובה ביותר במקום האחרונה. את זה לא בדקנו. תודה, נשמח לשאלות.",
+        "לסיכום, אלה תוצאות של LEG-Verbal עם אלפא חצי. עם 15 ו־20 תחנות הוא הקשיב לעצות טוב יותר בממוצע, במחיר "
+        "קטן בכיסוי. עם 10 תחנות, Exact-ILP היה טוב יותר בשתי המטרות.\n"
+        "יש גם מגבלות. מדדנו מרחק בקו אווירי. העצות והציון הם שלנו. ובדקנו מודל שפה אחד. בהמשך אפשר להחזיר את "
+        "התוכנית הטובה ביותר במקום האחרונה. את זה לא בדקנו. תודה, נשמח לשאלות.",
     ]
 
 
@@ -420,7 +427,8 @@ def closing_slide(deck, n):
     for x, head, lines, ink in columns:
         box(slide, x, 1.6, 5.75, .8, head, fill=ink, size=28, bold=True, ink=WHITE)
         for k, text in enumerate(lines):
-            box(slide, x, 2.6 + 1.3*k, 5.75, 1.15, text, size=BODY)
+            box(slide, x, 2.6 + 1.25*k, 5.75, 1.1, text, size=BODY)
+    label(slide, .75, 6.3, 11.85, .5, "LEG כאן הוא LEG-Verbal עם α = 0.5. רק אותו בדקנו עם 10 ו־20 תחנות", size=SMALL, ink=MUTED)
 
 
 SLIDES = [title_slide, problem_slide, idea_slide, model_slide, program_slide, example_slide, graph_slide, surprise_slide,

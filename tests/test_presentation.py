@@ -12,7 +12,7 @@ POINT = dict(people=1e7, share=95., share_sd=.5, score=.9, score_sd=.01)
 
 @pytest.fixture(scope="module")
 def deck():
-    names = ("Exact-ILP", "Greedy", "Equity-ILP", "LEG-Verbal", "LEG-Quantitative")
+    names = ("Exact-ILP", "Greedy", "Equity-ILP", "LEG-Verbal", "LEG-Verbal, alpha 0", "LEG-Quantitative")
     return slides.build(dict(points={n: dict(POINT) for n in names}, scores=[.111, .222, .333], lost=4444., residents=5555555,
                              places=[(34.8, 29.6, 10), (35.5, 33.2, 900)]))
 
@@ -69,13 +69,17 @@ def test_notes_fit_eight_minutes_and_hold_no_id_numbers(deck):
 
 def test_results_that_contradict_the_slides_are_refused(tmp_path):
     head = "method,budget,alpha,radius_km,coverage_mean,coverage_pct_mean,coverage_pct_std,alignment_mean,alignment_std\n"
-    def save(leg15):
+    def save(leg15, words=.85):
         rows = [f"{m},{b},1.0,15.0,100,90,,{s}," for b in (10, 15, 20) for m, s in
                 (("Exact-ILP", .8), ("Greedy", .8), ("Equity-ILP", .8))]
         rows += [f"LEG-Verbal,{b},0.5,15.0,90,80,1,{s},0.1" for b, s in ((10, .9), (15, leg15), (20, .9))]
-        (tmp_path/"experiment_summary.csv").write_text(head + "\n".join([*rows, "LEG-Quantitative,15,0.0,15.0,90,80,0,0.9,0"]))
+        (tmp_path/"experiment_summary.csv").write_text(head + "\n".join([
+            *rows, f"LEG-Verbal,15,0.0,15.0,90,79,1,{words},0.1", "LEG-Quantitative,15,0.0,15.0,90,80,0,0.9,0"]))
     save(.7)
     with pytest.raises(SystemExit, match="15 and 20 stations"):
+        slides.load_numbers(tmp_path)
+    save(.9, words=.95)
+    with pytest.raises(SystemExit, match="feedback"):
         slides.load_numbers(tmp_path)
     save(.9)
     with pytest.raises(SystemExit, match="10 stations"):
