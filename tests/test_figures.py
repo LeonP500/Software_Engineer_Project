@@ -87,7 +87,7 @@ def test_plotting_code_is_isolated():
                 yield "."*node.level + (node.module or "")
                 yield from (f"{node.module}.{a.name}" for a in node.names)
     roots = {name.split(".")[0] for name in imports(REPO/"src/visualization.py")}
-    assert roots == {"__future__", "html", "math", "textwrap", "folium", "matplotlib"}
+    assert roots == {"__future__", "csv", "html", "math", "textwrap", "folium", "matplotlib"}
     for path in [*(REPO/"src").rglob("*.py"), *(REPO/"scripts").glob("*.py")]:
         if any("visualization" in name for name in imports(path)):
             assert path == REPO/"scripts/run_experiments.py"
@@ -189,3 +189,39 @@ def test_mixed_map_evidence_rejected():
                      (("simulated_offline", 15), ("simulated_offline", 10))):
         with pytest.raises(ValueError):
             figure_data.map_data(None, dict(a=result(*one), b=result(*two)))
+
+
+def test_zoomed_points_and_visible_guarantee(sample):
+    """Figures 1 and 2 show points on zoomed axes and say so. The guarantee stays in view from zero."""
+    data = sample[1]
+    first, second = visualization.feedback_figure(data), visualization.alpha_figure(data)
+    zoomed = first.axes[:4] + second.axes[:2]
+    full = second.axes[2]
+    for ax in (*zoomed, full):
+        assert not ax.patches and len(ax.containers) >= 1  # Error-bar points, no bars.
+    assert all(ax.get_ylim()[0] > 0 for ax in zoomed) and full.get_ylim()[0] == 0
+    for fig in (first, second):
+        assert "do not start at zero" in fig._supxlabel.get_text().replace("\n", " ")
+    bound = [line for line in full.get_lines() if "lower bound" in str(line.get_label())]
+    assert len(bound) == 1 and list(bound[0].get_ydata()) == [r["bound"]/1e6 for r in data["alpha"]]
+    # Every mean and both ends of every error bar lie inside the axes.
+    for ax, kind, scale in ((second.axes[0], "coverage", 1e6), (second.axes[1], "alignment", 1.)):
+        low, high = ax.get_ylim()
+        assert all(low < end < high for end in visualization._ends(data["alpha"], kind, scale))
+    plt.close(first)
+    plt.close(second)
+
+
+def test_alignment_by_radius_comes_from_the_same_export(tmp_path):
+    rows = [dict(method="Greedy", radius_km=8., coverage_pct_mean=76.65), dict(method="LEG-Verbal", radius_km=8., coverage_pct_mean=76.27)]
+    path = tmp_path/"experiment_summary.csv"
+    path.write_text("exp_group,method,radius_km,coverage_pct_mean,alignment_mean,alignment_std\n"
+                    "exp1_feedback,Greedy,8.0,76.65,0.1,\nexp4_radius,Greedy,8.0,76.65,0.88,\n"
+                    "exp4_radius,LEG-Verbal,8.0,76.27,0.91,0.02\n")
+    done = visualization._with_alignment(rows, path)
+    assert [(r["alignment_mean"], r["alignment_sd"]) for r in done] == [(.88, None), (.91, .02)]
+    assert "alignment_mean" not in rows[0]
+    assert visualization._with_alignment(done, tmp_path/"absent.csv") is done
+    rows[0]["coverage_pct_mean"] = 70.
+    with pytest.raises(ValueError, match="does not belong"):
+        visualization._with_alignment(rows, path)

@@ -411,7 +411,8 @@ def test_full_schedule_over_days(world, tmp_path):
                     sd = row[f"{field}_sd"]
                     assert sd is None if len(same) == 1 else sd == pytest.approx(same[column].std(ddof=1))
     assert {r["n"] for rows in data["convergence"]["modes"].values() for r in rows} == {10}
-    draw_all(json.loads(store.canonical(data)), tmp_path)
+    # Panel 3D takes its alignment values from the summary table of the same export.
+    draw_all(json.loads(store.canonical(data)), tmp_path, out["output_dir"]/"experiment_summary.csv")
     assert all((tmp_path/name).stat().st_size for name in [*FIGURES, "israel_allocation_map.html"])
     restored = replay(tmp_path, out)
     assert restored["meta"]["publication_ready"] and restored["summary"].equals(out["summary"])

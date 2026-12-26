@@ -7,12 +7,14 @@
 Places for the final files:
     final/report.pdf           the final report
     final/presentation.pptx    the final slides
-    runs/live/RUN_ID/          the finished final run. Its complete export is packed as final/results/
+    final/results/             tables, settings, figures and map of the final run, made by a replay
+    runs/live/RUN_ID/          the finished final run, only on our computer. It is not in the repository
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -94,7 +96,7 @@ def find_run(chosen):
 
 
 def run_files(chosen):
-    """The run evidence, and its newest complete export as final/results/."""
+    """The run evidence, and final/results/ if it shows the same numbers as the run's newest complete export."""
     run, problem = find_run(chosen)
     if problem:
         return {}, [f"final/results: {problem}"]
@@ -107,14 +109,30 @@ def run_files(chosen):
     if not exports:
         return {}, [f"final/results: run {run.name} has no complete export yet. The final run is not finished"]
     _, executions, export = max(exports, key=lambda e: e[0])
-    found = {f"final/results/{name}": export/name for name in EXPORT}
+    found = {f"final/results/{name}": ROOT/"final/results"/name for name in EXPORT}
     evidence = [run/"manifest.json", run/"journal.jsonl", *sorted(run.glob("cut-off-*")),
                 *sorted((run/"claims").iterdir()), *sorted((run/"receipts").iterdir())]
     found |= {f"runs/live/{run.name}/{p.relative_to(run).as_posix()}": p for p in evidence}
     missing = [f"{rel}: file not found" for rel, path in found.items() if not path.is_file()]
     if len(list((run/"receipts").iterdir())) != executions:
         missing.append("final/results: the export and the run evidence have different numbers of executions")
+    if not missing:
+        missing += stale_results(ROOT/"final/results", export, run.name)
     return found, missing
+
+
+def stale_results(folder, export, run_name):
+    """Reasons why final/results/ does not belong to the final run or to the current drawing code."""
+    problems = [f"final/results/{name}: differs from the final run" for name in
+                ("experiment_summary.csv", "experiment_iterations.csv", "figure_data.json")
+                if (folder/name).read_bytes() != (export/name).read_bytes()]
+    meta = json.loads((folder/"experiment_config.json").read_bytes())
+    if not (meta.get("backend_mode") == "live" and meta.get("complete") is True
+            and meta.get("publication_ready") is True and meta.get("source_run_id") == run_name):
+        problems.append("final/results/experiment_config.json: not a complete export of the final run")
+    if meta["plotting"]["sha256"] != hashlib.sha256((ROOT/"src/visualization.py").read_bytes()).hexdigest():
+        problems.append("final/results: the figures were drawn by another version of src/visualization.py. Replay the run")
+    return problems
 
 
 def final_files(chosen):

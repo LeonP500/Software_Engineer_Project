@@ -1,6 +1,6 @@
 # S5B · Corrected live protocol, offline implementation
 
-**The pilot ran on 25 December 2026 and passed. Adham authorized the final run the same day.** Section 7 records the pilot. Section 8 records the authorization and one approved protocol change. The provider results in section 4 come from a fake network layer and are not live evidence.
+**The final run is complete (26 December 2026).** Section 7 records the pilot, section 8 the authorization and one approved protocol change, and section 9 the final result. The provider results in section 4 come from a fake network layer and are not live evidence.
 
 ## 1. Approval
 
@@ -179,3 +179,37 @@ python scripts/run_experiments.py --mode live --profile full --authorize-live \
   --model gemini-3.5-flash-lite --authorization-id final-2026-12-25 --dispatch-limit 1300 \
   --daily-limit 450 --failure-limit 10 --timeout-ms 60000 --max-output-tokens 4096
 ~~~
+
+## 9. Final run result · 26 December 2026
+
+**COMPLETE.** Adham ran the final run on 25 and 26 December 2026. Run ID: `2a9697594dc747149f4f0c36a9dd9e68`. Claude Code (Claude Opus 5.6) then checked it offline. **Human review of these checks and of section 3 of the report is pending.** The human code review and the AI Studio count comparison are still OPEN.
+
+| Check | Result |
+|---|---|
+| Runs | 92 LEG attempts, 90 valid. 15 deterministic runs. All 105 used plans passed validation, and the guarantee held in all 90 LEG runs. |
+| Failures | Two malformed replies, each with unescaped quotes in the JSON: LEG-Verbal α=0.25, 15 stations, ID 10, and LEG-Verbal α=0.5, 20 stations, ID 8. ID 11 replaced each. |
+| Requests | 891: 854 valid replies, 2 malformed, 35 server errors (503). All 35 were followed by a successful retry. 448 requests on the first day and 443 on the second. |
+| Offline replay | PASS. The summary table, iteration table and `figure_data.json` are byte-identical to the live export. The run table differs only in `cache_hit` and `record_check_sec`, which describe the replay itself. |
+
+**Published results.** [`final/results/`](../../final/results/) comes from a replay after the figure change below. It holds tables, settings, figures and the map, without model replies. The run folder stays local and is not in the repository. The ZIP builder now takes the results from `final/results/` and refuses them if the numbers differ from the run or the figures come from another version of `src/visualization.py`. The ZIP itself would still include the run folder with the replies, as the README says.
+
+**Figure change after the run.** Only `src/visualization.py` changed, which section 3 allows. Figures 1 and 2 use points with error bars on zoomed axes and say so. Figure 2C shows the guarantee from zero. Figure 3D adds alignment by radius. `figure_data.json` does not contain these values and `src/figure_data.py` is frozen, so the drawing code reads them from `experiment_summary.csv` of the same export and checks that the coverage values match. The code identity of the run is unchanged.
+
+**Extra offline analysis, added after the run.** [`scripts/best_alignment.py`](../../scripts/best_alignment.py) checks every division of the stations among districts. The highest possible advice scores are 0.9051, 0.9720 and 0.9787 for 10, 15 and 20 stations. It ignores coverage.
+
+**How other numbers in the report were found.** A temporary read-only script, not in the repository, read the run journal:
+
+- 72 of 80 final verbal runs have different district counts after iterations 4 and 5. The same 72 have different sites. For the quantitative runs it is 3 of 10.
+- Iteration 1 share of the final mean gain in advice score: 85% to 152% in eight configurations, 0% with 20 stations.
+- At 25 km, swapping one site at a time found more than 400 plans with the best coverage of 10,954,116 residents, with scores from 0.6245 to 0.6812. In the other four settings the same search found no second plan. This is not a proof that none exists.
+- Equity-ILP against Exact-ILP, change in district coverage in percentage points:
+
+| Setting | North | South | Judea & Samaria |
+|---|---:|---:|---:|
+| 10 stations, 15 km | +0.9 | 0.0 | 0.0 |
+| 15 stations, 15 km | +0.8 | +4.7 | −19.9 |
+| 20 stations, 15 km | +2.1 | −0.45 | −3.8 |
+| 15 stations, 8 km | +10.2 | +8.5 | −26.0 |
+| 15 stations, 25 km | 0.0 | 0.0 | 0.0 |
+
+**Limits.** No significance tests. One model, one advice set, one country. Replay needs the same computer environment.

@@ -59,14 +59,14 @@ ALL HAND-VERIFIED TOY CHECKS PASSED SUCCESSFULLY!
 python -m pytest -q
 ```
 
-Expected result: `223 passed`, in about one minute. The tests use no internet and no key.
+Expected result: `230 passed`, in about one minute. The tests use no internet and no key.
 
 ## Replay the saved experiments offline
 
-**[AFTER RUN]** Replace `RUN_ID` with the folder name of the final run.
+The final run is in the submission ZIP, but not in the public repository.
 
 ```bash
-python scripts/run_experiments.py --mode replay --source runs/live/RUN_ID
+python scripts/run_experiments.py --mode replay --source runs/live/2a9697594dc747149f4f0c36a9dd9e68
 ```
 
 The replay sends no requests. It reads the saved model replies, checks every plan again, and writes new tables, figures and a map to a new folder in `runs/replay/`. The command prints the folder name.
@@ -74,8 +74,16 @@ The replay sends no requests. It reads the saved model replies, checks every pla
 Replay is strict: the code, data, Python and package versions, and operating system must be the same as in the original run. On another computer it can stop with `Mismatched run identity`. The saved results can still be read there, and this command draws the figures again from the saved numbers:
 
 ```bash
-python -c "import json, pathlib; from src.visualization import draw_all; p = pathlib.Path('redrawn'); p.mkdir(); draw_all(json.load(open('final/results/figure_data.json')), p)"
+python -c "import json, pathlib; from src.visualization import draw_all; p = pathlib.Path('redrawn'); p.mkdir(); r = pathlib.Path('final/results'); draw_all(json.load(open(r/'figure_data.json')), p, r/'experiment_summary.csv')"
 ```
+
+## Highest possible advice score
+
+```bash
+python scripts/best_alignment.py
+```
+
+This is an extra offline analysis, added after the final run. In a few seconds it checks every way to divide 10, 15 or 20 stations among the districts and prints the highest possible advice score: 0.9051, 0.9720 and 0.9787. It saves nothing.
 
 ## Try the whole program without a key
 
@@ -112,8 +120,8 @@ To start the run, use the same command with `--authorize-live` instead of `--dry
 | Place | Content |
 |---|---|
 | `final/report.pdf`, `final/presentation.pptx` | Report and slides **[AFTER RUN]** |
-| `final/results/` | Tables, settings, four figures and an interactive map of the final run **[AFTER RUN]** |
-| `runs/live/RUN_ID/` | Evidence of the final run: every request, model reply, seed and plan **[AFTER RUN]** |
+| `final/results/` | Tables, settings, four figures and an interactive map of the final run |
+| `runs/live/2a9697594dc747149f4f0c36a9dd9e68/` | Evidence of the final run: every request, model reply, seed and plan. Only in the ZIP |
 | `runs/` | Every new run gets its own folder here |
 
 The `final/` files and the run evidence are included in the submission ZIP. In a result folder, `experiment_runs_raw.csv` has one row per run, `experiment_summary.csv` has means and standard deviations, `experiment_iterations.csv` has the LEG steps, and `experiment_config.json` has the settings.

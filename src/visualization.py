@@ -4,6 +4,7 @@ This file is outside the run identity, so it must not select runs, compute metri
 """
 from __future__ import annotations
 
+import csv
 import html
 import math
 import textwrap
@@ -38,8 +39,16 @@ def _error(value):
     return math.nan if value is None else value
 
 
-def _top(rows, mean, sd, scale=1.):
-    return max(r[mean] + (r[sd] or 0.) for r in rows) / scale
+def _limits(values):
+    """Axis limits close to the drawn values, so small differences stay visible."""
+    low, high = min(values), max(values)
+    pad = (high-low)*.08 or .01
+    return low-pad, high+pad
+
+
+def _ends(rows, kind, scale=1.):
+    """Both ends of every error bar. A missing SD counts as no bar."""
+    return [(r[f"{kind}_mean"] + sign*(r[f"{kind}_sd"] or 0.))/scale for r in rows for sign in (-1, 1)]
 
 
 def _figure(height, title, note, rows, cols, **kwargs):
@@ -50,12 +59,12 @@ def _figure(height, title, note, rows, cols, **kwargs):
     return fig, axes
 
 
-def _legend_row(fig, axes, handles, labels):
+def _legend_row(fig, axes, handles, labels, ncols=2):
     """Give the legend its own row, so it cannot cover marks, titles or notes."""
     rows, cols = axes[0, 0].get_gridspec().get_geometry()
     cell = fig.add_subplot(axes[0, 0].get_gridspec()[rows-1, :])
     cell.axis("off")
-    cell.legend(handles, labels, loc="center", ncols=2, frameon=False, borderaxespad=0)
+    cell.legend(handles, labels, loc="center", ncols=ncols, frameon=False, borderaxespad=0)
     for ax in axes[-1]:
         ax.remove()
 
@@ -71,26 +80,36 @@ def _line(ax, x, y, error, style, label, **kwargs):
                 zorder=4 if style["hollow"] else 3, label=label, **kwargs)
 
 
+def _small(method):
+    """Smaller marks, so that they do not cover short error bars."""
+    return dict(STYLE[method], size=6)
+
+
+def _reference(ax, y, method, label):
+    ax.axhline(y, color=STYLE[method]["color"], linestyle="--" if method == "Greedy" else ":", linewidth=1.5,
+               label=label, zorder=2)
+
+
 def feedback_figure(data):
-    """Figure 1: verbal and quantitative feedback over the iterations."""
+    """Figure 1: verbal and quantitative feedback over the iterations, on zoomed axes."""
     c = data["convergence"]
-    fig, axes = _figure(7., f"{data['label']} · Verbal and quantitative feedback (b=15, R=15 km, α=0, β=1)",
-                        data["notes"]["means"], 3, 2, height_ratios=[1, 1, .16])
+    fig, axes = _figure(5.9, f"{data['label']} · Verbal and quantitative feedback (b=15, R=15 km, α=0, β=1)",
+                        "The vertical axes do not start at zero. At α=0 the coverage guarantee is 0, so no bound "
+                        "is drawn. " + data["notes"]["means"], 3, 2, height_ratios=[1, 1, .2])
     both = [r for rows in c["modes"].values() for r in rows]
     for col, (mode, method) in enumerate((("verbal", "LEG-Verbal"), ("quantitative", "LEG-Quantitative"))):
-        rows, color = c["modes"][mode], STYLE[method]["color"]
+        rows = c["modes"][mode]
         x = [r["iteration"] for r in rows]
-        for row, (kind, scale, reference) in enumerate((("coverage", 1e6, c["greedy_coverage"]),
-                                                        ("alignment", 1., c["greedy_alignment"]))):
+        for row, (kind, scale) in enumerate((("coverage", 1e6), ("alignment", 1.))):
             ax = axes[row, col]
-            ax.bar(x, [r[f"{kind}_mean"]/scale for r in rows], yerr=[_error(r[f"{kind}_sd"])/scale for r in rows],
-                   capsize=3, width=.7, color=color, ecolor=INK, label=f"{method}, mean ± sample SD")
-            ax.axhline(reference/scale, color=STYLE["Greedy"]["color"], linestyle="--", linewidth=1.4, label="Greedy")
+            _line(ax, x, [r[f"{kind}_mean"]/scale for r in rows], [_error(r[f"{kind}_sd"])/scale for r in rows],
+                  _small(method), f"{method}, mean ± sample SD", linewidth=1.6)
+            references = [c[f"greedy_{kind}"]/scale]
+            _reference(ax, references[0], "Greedy", "Greedy")
             if kind == "coverage":
-                ax.axhline(c["opt_coverage"]/scale, color=INK, linestyle=":", linewidth=1.6, label="Exact-ILP optimum")
-            top = max(_top(both, f"{kind}_mean", f"{kind}_sd", scale),
-                      c["opt_coverage"]/scale if kind == "coverage" else 1.)
-            ax.set_ylim(0, top*1.06)
+                references.append(c["opt_coverage"]/scale)
+                _reference(ax, references[1], "Exact-ILP", "Exact-ILP optimum")
+            ax.set_ylim(*_limits(_ends(both, kind, scale) + references))  # Same axis for both methods.
             ax.set_title(f"{method}: {'population coverage' if kind == 'coverage' else 'advice alignment'}")
             ax.set_xticks(x)
             _grid(ax)
@@ -105,39 +124,49 @@ def feedback_figure(data):
 
 
 def alpha_figure(data):
-    """Figure 2: coverage with its proven lower bound, and alignment, for each alpha."""
-    rows, c = data["alpha"], data["convergence"]
-    fig, axes = _figure(5.2, f"{data['label']} · Coverage and advice alignment by α (b=15, R=15 km, β=1)",
-                                 data["notes"]["means"], 2, 2, height_ratios=[1, .16])
-    left, right = axes[0]
+    """Figure 2: zoomed coverage and alignment for each alpha, then coverage from zero with its proven bound."""
+    rows, opt = data["alpha"], data["convergence"]["opt_coverage"]/1e6
+    fig, axes = _figure(4.6, f"{data['label']} · Coverage and advice alignment by α (b=15, R=15 km, β=1)",
+                        "The vertical axes in A and B do not start at zero. C shows the same coverage from zero, "
+                        "together with the guarantee. " + data["notes"]["means"], 2, 3, height_ratios=[1, .24])
+    zoomed, right, full = axes[0]
     x = range(len(rows))
-    names = [f"{r['alpha']:g}" + (f"\n(Greedy, n={r['n']})" if r["method"] == "Greedy" else "") for r in rows]
-    for ax, kind, scale in ((left, "coverage", 1e6), (right, "alignment", 1.)):
+    names = [f"{r['alpha']:g}" + ("\nGreedy" if r["method"] == "Greedy" else "") for r in rows]
+    for ax, kind, scale in ((zoomed, "coverage", 1e6), (right, "alignment", 1.), (full, "coverage", 1e6)):
         for method in ("LEG-Verbal", "Greedy"):
             own = [(i, r) for i, r in enumerate(rows) if r["method"] == method]
-            ax.bar([i for i, _ in own], [r[f"{kind}_mean"]/scale for _, r in own],
-                   yerr=[_error(r[f"{kind}_sd"])/scale for _, r in own], width=.7, capsize=3, ecolor=INK,
-                   color=STYLE[method]["color"],
-                   label="LEG-Verbal, mean ± sample SD" if method == "LEG-Verbal" else "Greedy, deterministic")
+            _line(ax, [i for i, _ in own], [r[f"{kind}_mean"]/scale for _, r in own],
+                  [_error(r[f"{kind}_sd"])/scale for _, r in own], _small(method),
+                  "LEG-Verbal, mean ± sample SD" if method == "LEG-Verbal" else "Greedy, one deterministic run",
+                  linestyle="none")
+        if kind == "coverage":
+            _reference(ax, opt, "Exact-ILP", "Exact-ILP optimum (OPT)")
         ax.set_xticks(list(x), names)
+        ax.margins(x=.1)
         ax.set_xlabel("Guarantee parameter α")
         _grid(ax)
-    left.plot(x, [r["bound"]/1e6 for r in rows], color=INK, marker="o", markersize=8, markeredgecolor="white",
-              linewidth=2, linestyle="--", label=r"Theorem 4.1 lower bound, $(1-e^{-\alpha})\,$OPT", clip_on=False, zorder=5)
-    left.axhline(c["opt_coverage"]/1e6, color=INK, linestyle=":", linewidth=1.6, label="Exact-ILP optimum (OPT)")
-    left.set_ylim(0, max(_top(rows, "coverage_mean", "coverage_sd", 1e6), c["opt_coverage"]/1e6)*1.06)
-    right.set_ylim(0, max(_top(rows, "alignment_mean", "alignment_sd"), 1.)*1.06)
-    left.set_ylabel("Covered population\n(millions of residents)")
+    full.plot(x, [r["bound"]/1e6 for r in rows], color=INK, marker="_", markersize=12, markeredgewidth=2.5,
+              linewidth=1.2, linestyle="--", label=r"Theorem 4.1 lower bound, $(1-e^{-\alpha})\,$OPT", clip_on=False,
+              zorder=5)
+    zoomed.set_ylim(*_limits(_ends(rows, "coverage", 1e6) + [opt]))
+    right.set_ylim(*_limits(_ends(rows, "alignment")))
+    full.set_ylim(0, max(_ends(rows, "coverage", 1e6) + [opt])*1.06)
+    for ax in (zoomed, full):
+        ax.set_ylabel("Covered population (millions)")
     right.set_ylabel("Advice alignment (score, 0 to 1)")
-    left.set_title("Population coverage")
-    right.set_title("Advice alignment")
-    _legend_row(fig, axes, *left.get_legend_handles_labels())
+    zoomed.set_title("A. Coverage, zoomed")
+    right.set_title("B. Advice alignment, zoomed")
+    full.set_title("C. Coverage and guarantee")
+    _legend_row(fig, axes, *full.get_legend_handles_labels())
     return fig
 
 
 def comparison_figure(data):
     """Figure 3: all methods, then sensitivity to budget and radius."""
-    fig, axes = _figure(7.4, f"{data['label']} · Comparison across methods, budgets and radii", data["notes"]["means"], 2, 2)
+    fig, axes = _figure(7.4, f"{data['label']} · Comparison across methods, budgets and radii",
+                        "The axes do not start at zero. Error bars show ± sample SD. Exact-ILP, Greedy and "
+                        "Equity-ILP are deterministic, so they have none. Points in B, C and D are shifted sideways so "
+                        "that equal values stay visible. " + data["notes"]["means"], 3, 2, height_ratios=[1, 1, .24])
     ax, handles = axes[0, 0], {}
     for r in data["tradeoff"]:
         name = f"{r['method']} (α={r['alpha']:g})" if r["method"] == "LEG-Verbal" else r["method"]
@@ -150,10 +179,13 @@ def comparison_figure(data):
     _grid(ax, "both")
     handles.update({label: handle for handle, label in zip(*ax.get_legend_handles_labels())})
     handles = {label: handle.lines[0] for label, handle in handles.items()}  # Marker only.
-    panels = ((axes[0, 1], "budget", "budget", "alignment", 5., "Facility budget b (stations)",
-               "Advice alignment (score, 0 to 1)", "B. Alignment by budget (R=15 km, LEG α=0.5)"),
-              (axes[1, 0], "radius", "radius_km", "coverage_pct", 7., "Coverage radius R (km)",
-               "Coverage (% of represented population)", "C. Coverage by radius (b=15, LEG α=0.5)"))
+    score, share = "Advice alignment (score, 0 to 1)", "Coverage (% of represented population)"
+    panels = ((axes[0, 1], "budget", "budget", "alignment", 5., "Facility budget b (stations)", score,
+               "B. Alignment by budget (R=15 km, LEG α=0.5)"),
+              (axes[1, 0], "radius", "radius_km", "coverage_pct", 7., "Coverage radius R (km)", share,
+               "C. Coverage by radius (b=15, LEG α=0.5)"),
+              (axes[1, 1], "radius", "radius_km", "alignment", 7., "Coverage radius R (km)", score,
+               "D. Alignment by radius (b=15, LEG α=0.5)"))
     for ax, key, variable, kind, spacing, xlabel, ylabel, title in panels:
         methods = [m for m in ("Exact-ILP", "Greedy", "Equity-ILP", "LEG-Verbal")
                    if any(r["method"] == m for r in data[key])]
@@ -168,13 +200,7 @@ def comparison_figure(data):
         ax.set_ylabel(ylabel)
         ax.set_title(title)
         _grid(ax)
-    cell = axes[1, 1]
-    cell.axis("off")
-    cell.legend(handles.values(), handles.keys(), loc="upper left", frameon=False, title="Methods",
-                alignment="left", title_fontsize=10, labelspacing=.5)
-    cell.text(.03, .02, "Error bars show ± sample SD.\nExact-ILP, Greedy and Equity-ILP are\ndeterministic, so they have none.\n"
-              "Points in B and C are shifted sideways so\nthat equal values stay visible.\nVertical axes in A, B and C do not start at zero.",
-              transform=cell.transAxes, fontsize=9.5, color=MUTED, va="bottom")
+    _legend_row(fig, axes, handles.values(), handles.keys(), ncols=3)
     return fig
 
 
@@ -287,8 +313,25 @@ FIGURES = {
 }
 
 
-def draw_all(data, folder):
-    """Write every figure and the map from finished figure data."""
+def _with_alignment(rows, summary):
+    """figure_data.json has no alignment by radius. Panel 3D reads it from the summary table of the same export."""
+    if all("alignment_mean" in r for r in rows):
+        return rows
+    with open(summary, encoding="utf-8", newline="") as file:
+        table = {(r["method"], float(r["radius_km"])): r for r in csv.DictReader(file) if r["exp_group"] == "exp4_radius"}
+    done = []
+    for r in rows:
+        found = table[r["method"], r["radius_km"]]
+        if not math.isclose(float(found["coverage_pct_mean"]), r["coverage_pct_mean"], rel_tol=1e-12):
+            raise ValueError("The summary table does not belong to this figure data")
+        done.append(dict(r, alignment_mean=float(found["alignment_mean"]),
+                         alignment_sd=float(found["alignment_std"]) if found["alignment_std"] else None))
+    return done
+
+
+def draw_all(data, folder, summary=None):
+    """Write every figure and the map from finished figure data and experiment_summary.csv."""
+    data = dict(data, radius=_with_alignment(data["radius"], summary or folder/"experiment_summary.csv"))
     with plt.rc_context(FONTS):
         for filename, build in FIGURES.items():
             fig = build(data)

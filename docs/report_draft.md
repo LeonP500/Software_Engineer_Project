@@ -106,37 +106,88 @@ The total is 17. The best possible is 10 + 8 + 4 = 22. The guarantee requires on
 
 **Edge cases.** We test an empty input, a budget of zero, more stations than sites, contradictory advice, and model proposals with missing districts or impossible numbers.
 
-## 3. Experiments and analysis (maximum 4 pages)
+## 3. Experiments and analysis
 
-*Headings only. The notes list what the lecturer's instructions require.*
+### 3.1 Question
 
-### 3.1 Experiment questions
-- State a question that the runs can answer.
+How much coverage does it cost to follow the advice, and does LEG follow it better than methods that do not read it? We also ask whether the type of feedback, α, the number of stations or the radius changes the answer.
 
 ### 3.2 Data
-- Source of the data, size of the inputs, and distribution of the input values.
 
-### 3.3 Experiment setup
-- The same inputs, constraints and measures for all methods.
-- At least 2 variables, with at least 2 values each.
-- At least 10 independent runs for each random configuration, with saved seeds. One run is enough for a deterministic method.
+We use one real dataset: 1,219 localities with 10,963,973 registered residents [3, 4]. Locality sizes are very uneven. They range from 1 to 1,121,271 residents, the median is 965, and the ten largest localities hold 35% of all residents. Residents aged 65+ are 14.8% of the total. The districts hold: Center 24.0%, Tel Aviv 16.2%, North 15.7%, South 14.3%, Jerusalem 13.1%, Haifa 11.7%, and Judea & Samaria 5.0%.
+
+### 3.3 Setup
+
+All methods get the same localities, station limit and radius, and are scored by the same code. Our base case has 15 stations and a 15 km radius. We change one variable at a time:
+
+- **α:** 0, 0.25, 0.5 and 0.75, with Greedy as the α = 1 case
+- **Stations:** 10, 15 and 20
+- **Radius:** 8, 15 and 25 km
+- **Feedback:** verbal or quantitative, at α = 0
+
+LEG uses β = 1 and 5 iterations. Tests of stations and radius use LEG-Verbal with α = 0.5. Each of the nine LEG configurations has 10 valid runs with saved seeds. A seed does not guarantee the same model reply. The other methods are deterministic and run once per setting.
 
 ### 3.4 Measures
-- At least two outcome measures, plus running time. Define each one and give its unit.
-- Our equality measure is the Gini index of district coverage rates. It has no unit, and 0 means equal.
+
+- **Coverage:** residents within the radius of a station, in people or as % of all residents in the data.
+- **Advice score** ("advice alignment" in the figures): average of the ten advice scores, from 0 to 1, no unit.
+- **Gini:** inequality of the district coverage rates, no unit, 0 means equal.
+- **Running time:** seconds per run, with and without our planned waiting between requests and before retries. Both include the time the model takes to answer.
 
 ### 3.5 Results
-- Graphs or tables that compare the methods, with labeled axes, units and a legend.
-- Mean and a measure of spread for random methods.
-- Constraint checks in every experiment, and a clear report of failures or missing solutions.
+
+**Table 1. Base case: 15 stations, 15 km. LEG values are mean ± sample standard deviation of 10 runs.**
+
+| Method | Coverage (%) | Advice score | Gini | Time (s) | Time without waiting (s) |
+|---|---|---|---|---|---|
+| Exact-ILP | 95.97 | 0.905 | 0.036 | 0.7 | 0.7 |
+| Equity-ILP | 95.36 | 0.889 | 0.058 | 8.5 | 8.5 |
+| Greedy | 95.12 | 0.892 | 0.037 | 0.03 | 0.03 |
+| LEG-Verbal, α = 0 | 94.39 ± 0.63 | 0.954 ± 0.004 | 0.044 ± 0.006 | 72.5 ± 18.4 | 20.2 ± 12.1 |
+| LEG-Verbal, α = 0.25 | 93.77 ± 1.25 | 0.951 ± 0.014 | 0.052 ± 0.015 | 72.1 ± 17.5 | 17.0 ± 13.4 |
+| LEG-Verbal, α = 0.5 | 94.15 ± 0.76 | 0.956 ± 0.005 | 0.045 ± 0.006 | 65.9 ± 11.3 | 14.8 ± 7.8 |
+| LEG-Verbal, α = 0.75 | 94.92 ± 0.11 | 0.945 ± 0.028 | 0.039 ± 0.001 | 66.5 ± 10.9 | 16.4 ± 8.8 |
+| LEG-Quantitative, α = 0 | 94.86 ± 0.00 | 0.958 ± 0.000 | 0.039 ± 0.000 | 33.1 ± 6.0 | 8.4 ± 5.3 |
+
+**Failures.** We made 92 LEG attempts and got 90 valid runs. Two runs failed because the model's reply was malformed. Planned replacement runs took their place. The server also returned 35 errors, and we solved all of them by sending the request again. All 105 plans used in the results passed the constraint checks.
+
+![Figure 1](../final/results/fig1_verbal_vs_quantitative.png)
+
+**Figure 1.** Verbal and quantitative feedback in each iteration.
+
+![Figure 2](../final/results/fig2_alpha_tradeoff.png)
+
+**Figure 2.** Effect of α, and the coverage guarantee.
+
+![Figure 3](../final/results/fig3_budget_and_radius_comparison.png)
+
+**Figure 3.** All methods, by number of stations and by radius.
 
 ### 3.6 Analysis
-- When is each method better?
-- How does improving one measure affect the others?
-- The two LEG versions get different information (score or written reflection) and use 5 or 10 requests per run. A difference between them may therefore not come from the wording of the feedback alone.
-- Check whether the results had settled by iteration 5.
-- At least one surprising case or limitation.
-- General claims must rest on the paper and its assumptions, or on a proof.
+
+**Following the advice costs some coverage.** In the base case, LEG-Verbal with α = 0.5 scores 0.064 above Greedy on advice and covers 0.97 percentage points less, about 107,000 residents. Against Exact-ILP it gains 0.052 and loses 1.82 points, about 199,000 residents. In our experiment, no LEG run covered more residents than Greedy.
+
+**When is each method better?** Exact-ILP is best when only coverage matters. Greedy reached at least 98.8% of the best coverage in every setting, in under 0.1 seconds. LEG had the highest average advice score with 15 and 20 stations and at every radius. With 20 stations its gain over Greedy was small: 0.952 against 0.937.
+
+**A surprising case: 10 stations.** Here LEG-Verbal is worse than Exact-ILP on both goals. It covers 87.2% against 90.3%, and scores 0.852 against 0.892. This happened in all 10 runs.
+
+**How much better could the score be?** In an *extra offline analysis added after the run*, we checked every way to divide the stations among the districts, ignoring coverage. The highest possible scores are 0.905, 0.972 and 0.979 for 10, 15 and 20 stations. LEG-Verbal averaged 0.852, 0.956 and 0.952.
+
+**Most of the gain comes early, but the plans do not settle.** In eight of the nine configurations, iteration 1 gave about 85% or more of the final gain in advice score. The exception is 20 stations, where iteration 1 gave no gain. Still, 72 of the 80 final verbal runs changed the plan in the last iteration. LEG returns its last plan, which is not always its best one.
+
+**Verbal or quantitative feedback?** All 10 quantitative runs ended with the same plan. Its advice score was slightly higher than the verbal average, 0.958 against 0.954, with higher coverage. The paper found the opposite order for advice: verbal feedback scored higher there [1, Section 5.2]. Our comparison is not a fair test of wording alone, because only LEG-Quantitative sees its own score. The two versions also use 5 and 10 requests per run.
+
+**α had no clear effect.** From α = 0 to 0.75, the averages stay between 93.8% and 94.9% coverage and between 0.945 and 0.956 in score, without a steady trend. The paper reports more coverage and a lower score as α grows. The guarantee held in all 90 runs but is far below the results. It promises 0% to 53% of the best coverage for these α values, while our lowest run reached 92.7%.
+
+**Equity-ILP helps some districts and hurts another.** Compared with Exact-ILP in the base case, coverage rises from 92.3% to 93.1% in the North and from 88.0% to 92.7% in the South. In Judea & Samaria, which gets no extra regional weight, it falls from 82.5% to 62.6%. The Gini index gets worse, from 0.036 to 0.058. The pattern is not the same in every setting: with 20 stations, the South also loses slightly.
+
+**Tel Aviv rarely gets a station.** One advice sentence asks for a station in every district. Only 14 of the 90 LEG runs placed one in Tel Aviv, and no other method did. Its residents were still at least 99.8% covered in the plans of the other methods, by stations in nearby districts.
+
+**Ties at 25 km.** Several plans reach the best possible coverage. Exact-ILP and Equity-ILP both cover 10,954,116 residents with different plans, and score 0.681 and 0.625. The ILP advice score there depends on which plan the solver returns, so the large gap to LEG in Figure 3D should be read with care.
+
+**Running time.** With waiting, a LEG-Verbal run took 66 to 75 seconds on average. Without it, the average was 15 to 20 seconds. The ILPs took 0.2 to 20 seconds, depending on the setting.
+
+**Limits.** We tested one country, one set of advice written for this project, and one language model on two days. The advice score is our own formula, not a judgment by experts. Distances are straight lines. We changed one variable at a time, so we cannot say how variables act together. We ran no statistical tests. These findings describe our experiment and are not general claims about LEG.
 
 ## 4. Summary (maximum 2 pages)
 
