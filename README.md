@@ -59,7 +59,7 @@ ALL HAND-VERIFIED TOY CHECKS PASSED SUCCESSFULLY!
 python -m pytest -q
 ```
 
-Expected result: `230 passed`, in about one minute. The tests use no internet and no key.
+Expected result: `237 passed`, in about one minute. The tests use no internet and no key.
 
 ## Replay the saved experiments offline
 

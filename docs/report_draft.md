@@ -16,7 +16,7 @@ Two numbers between 0 and 1 control the balance. **α** sets the share of picks 
 
 **Our adaptation.** We ask a hypothetical question about Israel: if no stations existed, where should a fixed number of them be placed? We use public data on 1,219 localities in seven district groups, with 10,963,973 registered residents [3, 4]. This is 98.76% of the residents in the source register. We left out records that did not match an eligible locality in the 2024 data of the Central Bureau of Statistics (CBS).
 
-Ten advice sentences represent four planning roles. They are a scenario for this project, not the policy of Magen David Adom or the Ministry of Health. We run LEG with two kinds of feedback, in words and in numbers. We compare it with three methods that do not use a language model. This lets us study how coverage and advice alignment change when a language model guides the plan.
+Ten advice sentences represent four planning roles. They are a scenario for this project, not the policy of Magen David Adom or the Ministry of Health. We run LEG with two kinds of feedback, in words and in numbers. We compare it with three methods that do not use a language model. This lets us study how coverage and the advice score change when a language model guides the plan.
 
 ## 2. Design and first version
 
@@ -24,7 +24,7 @@ Ten advice sentences represent four planning roles. They are a scenario for this
 
 **Input.** A list of localities with location, district, population and residents aged 65+, the number of stations *b*, a coverage radius, and the advice sentences.
 
-**Output.** The chosen localities, the number of stations per district, and four measures: coverage, advice alignment, running time, and the Gini index of district coverage rates, where 0 means equal.
+**Output.** The chosen localities, the number of stations per district, and four measures: coverage, advice score, running time, and the Gini index of district coverage rates, where 0 means equal.
 
 **Hard constraints.** Every valid plan has exactly *b* different sites, all from the list. If *b* is larger than the list, all sites are chosen. A plan that breaks a rule is rejected.
 
@@ -34,7 +34,7 @@ Ten advice sentences represent four planning roles. They are a scenario for this
 
 ### 2.2 Objectives and weights
 
-We report our two goals, coverage and advice alignment, separately. In LEG, α controls the balance. Each advice sentence scores from 0 to 1, with partial credit, and alignment is the average.
+We report our two goals, coverage and the advice score, separately. In LEG, α controls the balance. Each advice sentence scores from 0 to 1, with partial credit, and the advice score is their average.
 
 All values below are **our scenario assumptions**, not estimates from data.
 
@@ -60,9 +60,9 @@ The Equity-ILP weights multiply: a resident aged 65+ in the North counts 6 times
 2. **Equity-ILP** has the same constraints but uses the weights from the table.
 3. **Greedy** repeatedly adds the site that reaches the most uncovered residents. It guarantees at least 1 − 1/e of the best coverage [2].
 4. **LEG-Verbal** starts from Greedy and runs the loop from Section 1. After each round, the model writes a short reflection, which enters the next prompt.
-5. **LEG-Quantitative** is the same loop with numeric feedback: coverage, alignment and their changes.
+5. **LEG-Quantitative** is the same loop with numeric feedback: coverage, advice score and their changes.
 
-**The two LEG versions differ in more than wording.** Both see the advice text. LEG-Quantitative also sees its alignment score. LEG-Verbal sees its own written reflection, but not the score. It also needs 10 model requests per run instead of 5, before any retries.
+**The two LEG versions differ in more than wording.** Both see the advice text. LEG-Quantitative also sees its advice score. LEG-Verbal sees its own written reflection, but not the score. It also needs 10 model requests per run instead of 5, before any retries.
 
 **Using the solver.** We call the HiGHS solver through SciPy [5]. It does the search, and our code builds the constraints and checks the answer. A result counts as optimal only if the solver reports success with zero gap within 30 seconds. Otherwise the run is reported as failed. The Exact-ILP result is the reference for the coverage guarantee.
 
@@ -83,7 +83,7 @@ The Equity-ILP weights multiply: a resident aged 65+ in the North counts 6 times
 
 ### 2.5 Software components
 
-> **[DIAGRAM PLACEHOLDER]** Boxes: Data loader → Solvers → Evaluator → Validator → Experiment runner → Result files → Figures and map. A two-way arrow connects the LEG solver and the Language-model client.
+![Components](component_diagram.png)
 
 - **Data loader:** reads localities and advice, and finds which localities each site reaches.
 - **Solvers:** Greedy, the two ILPs and LEG.
@@ -114,7 +114,7 @@ How much coverage does it cost to follow the advice, and does LEG follow it bett
 
 ### 3.2 Data
 
-We use one real dataset: 1,219 localities with 10,963,973 registered residents [3, 4]. Locality sizes are very uneven. They range from 1 to 1,121,271 residents, the median is 965, and the ten largest localities hold 35% of all residents. Residents aged 65+ are 14.8% of the total. The districts hold: Center 24.0%, Tel Aviv 16.2%, North 15.7%, South 14.3%, Jerusalem 13.1%, Haifa 11.7%, and Judea & Samaria 5.0%.
+We use one real dataset: 1,219 localities with 10,963,973 registered residents [3, 4]. Locality sizes are very uneven. They range from 1 to 1,121,271 residents, the median is 965, and the ten largest localities hold 35.5% of all residents. Residents aged 65+ are 14.8% of the total. The districts hold: Center 24.0%, Tel Aviv 16.2%, North 15.7%, South 14.3%, Jerusalem 13.1%, Haifa 11.7%, and Judea & Samaria 5.0%.
 
 ### 3.3 Setup
 
@@ -130,7 +130,7 @@ LEG uses β = 1 and 5 iterations. Tests of stations and radius use LEG-Verbal wi
 ### 3.4 Measures
 
 - **Coverage:** residents within the radius of a station, in people or as % of all residents in the data.
-- **Advice score** ("advice alignment" in the figures): average of the ten advice scores, from 0 to 1, no unit.
+- **Advice score:** average of the ten advice scores, from 0 to 1, no unit.
 - **Gini:** inequality of the district coverage rates, no unit, 0 means equal.
 - **Running time:** seconds per run, with and without our planned waiting between requests and before retries. Both include the time the model takes to answer.
 
@@ -189,45 +189,56 @@ LEG uses β = 1 and 5 iterations. Tests of stations and radius use LEG-Verbal wi
 
 **Limits.** We tested one country, one set of advice written for this project, and one language model on two days. The advice score is our own formula, not a judgment by experts. Distances are straight lines. We changed one variable at a time, so we cannot say how variables act together. We ran no statistical tests. These findings describe our experiment and are not general claims about LEG.
 
-## 4. Summary (maximum 2 pages)
-
-*Headings only. Explain ideas in words, without long code. Sections 4.7 and 4.8 and the sources count toward the 2 pages.*
+## 4. Summary
 
 ### 4.1 The problem and the paper
+
+A planner can open only a few new emergency stations and wants to cover many residents. Planners also get advice in everyday language, which is hard to turn into a formula. The paper's method, LEG, combines the two [1]. A language model reads the advice and suggests how many stations each district gets. A greedy algorithm then chooses the places and protects a minimum level of coverage.
+
 ### 4.2 The model
+
+We asked where to place stations in Israel if none existed. The input is 1,219 real localities, a number of stations, a radius and ten advice sentences. The output is a list of sites. Every plan must have the exact number of different sites. The advice is a preference that a plan may miss. We report coverage and the advice score separately, and add inequality between districts and running time.
+
 ### 4.3 Methods and simplifications
+
+We compared two versions of LEG, with verbal and with quantitative feedback, to three methods that do not read the advice. Greedy adds the best site one at a time. Exact-ILP finds the best coverage. Equity-ILP gives more weight to older residents and to the North and South. We simplified the real problem: distances are straight lines, stations have no capacity limit, there is one planning round, and existing stations are ignored.
+
 ### 4.4 Software structure and tests
+
+Separate components load the data, choose sites, calculate the measures, check each plan, run the experiments and draw the figures. The checker uses its own code and rejects any plan that breaks a rule. We tested a small example with a known answer, the main constraints and edge cases such as a budget of zero. All model replies and seeds are saved, so the results can be rebuilt without new requests.
+
 ### 4.5 Experiments and findings
+
+We changed α, the number of stations, the radius and the type of feedback, with 10 valid runs for each LEG configuration. In our experiment:
+
+- With 15 stations and 15 km, LEG-Verbal (α = 0.5) raised the advice score from Greedy's 0.892 to 0.956. It covered about 107,000 fewer residents, or 0.97 percentage points.
+- With 10 stations, LEG-Verbal was worse than Exact-ILP on both goals.
+- Most of the gain in advice score usually came in the first iteration, but many plans still changed in the last one.
+- α had no clear effect, and coverage was far above the guarantee.
+- Equity-ILP helped the North and South in the base case, but coverage in Judea & Samaria fell.
+
 ### 4.6 Limitations and conclusions
+
+On average, LEG followed the advice better than the other methods with 15 and 20 stations, for a small loss of coverage. It was not better in every case. When only coverage matters, Exact-ILP is the right choice, and Greedy comes close in far less time. These conclusions hold for one country, one set of advice, one language model and our own score. The advice is a scenario, not official policy, so the plans are not recommendations for real stations.
+
+**Future work.** LEG returns its last plan, even when an earlier one was better. It could return its best plan instead. We did not test this.
 
 ### 4.7 Contributions
 
-Each student fills in their own column. Both students must be able to explain the whole system.
-
-| Area | Leon | Adham |
-|---|---|---|
-| Planning and choice of paper | [TO CONFIRM] | [TO CONFIRM] |
-| Data | [TO CONFIRM] | [TO CONFIRM] |
-| Methods and code | [TO CONFIRM] | [TO CONFIRM] |
-| Tests and checking | [TO CONFIRM] | [TO CONFIRM] |
-| Experiments and analysis | [TO CONFIRM] | [TO CONFIRM] |
-| Report and presentation | [TO CONFIRM] | [TO CONFIRM] |
+- **Leon:** first version of the project, its data and code, the original experiments, and the advice scenario. [TO CONFIRM]
+- **Adham:** leading the corrections and the new dataset, decisions on the final protocol, and running the pilot and the final run. [TO CONFIRM]
+- **Both:** report review and presentation. [TO CONFIRM]
 
 ### 4.8 Use of AI tools
 
-The project files mention the tools below. The students must confirm the list, the tasks and the checks.
+| Tool | Tasks |
+|---|---|
+| Antigravity / Gemini | Understanding the paper, first code, first advice sentences, first report and slides (reported by Leon) |
+| ChatGPT and Codex | Audit, corrected data, algorithms and tests |
+| Claude and Claude Code | Independent checks, final protocol code, figures and report drafts |
+| Gemini 3.5 Flash-Lite | Part of the method: suggests district numbers and writes feedback |
 
-| Tool | Task | How we checked the output |
-|---|---|---|
-| Gemini 3.5 Flash-Lite | Part of the method: proposes district numbers and writes feedback | Code checks every reply and every plan. [TO CONFIRM: checks by the students] |
-| Antigravity / Gemini | First draft of the advice sentences [TO CONFIRM] | [TO CONFIRM] |
-| ChatGPT and Codex | [TO CONFIRM] | [TO CONFIRM] |
-| Claude Code | Code changes, documentation and the first draft of this report. [TO CONFIRM: full list] | [TO CONFIRM] |
-| Other tools | [TO CONFIRM] | [TO CONFIRM] |
-
-- Code that Leon read and checked personally: [TO CONFIRM]
-- Code that Adham read and checked personally: [TO CONFIRM]
-- Small example calculated by hand by: [TO CONFIRM]
+**How the output was checked.** 237 automatic tests pass. The full experiment was rehearsed with a fake provider before the real run. Separate code, also written with AI, recalculated coverage, advice score and Gini for every saved plan from the raw log, and all values matched. Checks by the students: Leon [TO CONFIRM], Adham [TO CONFIRM].
 
 ### Sources
 

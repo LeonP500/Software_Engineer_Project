@@ -195,6 +195,10 @@ python scripts/run_experiments.py --mode live --profile full --authorize-live \
 
 **Figure change after the run.** Only `src/visualization.py` changed, which section 3 allows. Figures 1 and 2 use points with error bars on zoomed axes and say so. Figure 2C shows the guarantee from zero. Figure 3D adds alignment by radius. `figure_data.json` does not contain these values and `src/figure_data.py` is frozen, so the drawing code reads them from `experiment_summary.csv` of the same export and checks that the coverage values match. The code identity of the run is unchanged.
 
+**Second figure change, 26 December 2026.** Titles no longer say "Live Gemini", and the labels say "advice score" and "number of stations". The text is larger. `final/results/` was replaced by the export of a new replay. Its summary table, iteration table and `figure_data.json` are byte-identical to the first one.
+
+**Separate recalculation.** A temporary script that imports no project code recalculated coverage, advice score, Gini and district counts for 645 plans in the raw log: 105 final plans and 540 plans from the LEG iterations. It then recalculated the means and standard deviations of these measures in all 34 summary rows. Coverage and advice score matched exactly, and Gini within 1e-16. The script was written by Claude Code, so it does not replace a check by the students.
+
 **Extra offline analysis, added after the run.** [`scripts/best_alignment.py`](../../scripts/best_alignment.py) checks every division of the stations among districts. The highest possible advice scores are 0.9051, 0.9720 and 0.9787 for 10, 15 and 20 stations. It ignores coverage.
 
 **How other numbers in the report were found.** A temporary read-only script, not in the repository, read the run journal:

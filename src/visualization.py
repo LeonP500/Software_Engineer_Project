@@ -28,11 +28,16 @@ STYLE = {
 FONTS = {"font.size": 10, "axes.titlesize": 10.5, "axes.labelsize": 10, "xtick.labelsize": 9.5,
          "ytick.labelsize": 9.5, "legend.fontsize": 9.5, "figure.dpi": 150, "axes.spines.top": False,
          "axes.spines.right": False, "axes.edgecolor": MUTED, "text.color": INK, "axes.labelcolor": INK}
-WIDTH = 9.  # Inches. At a 7-inch report width the smallest text still prints near 7 points.
+WIDTH = 8.  # Inches. At the 6.7-inch text width of the report the smallest text prints at 7.5 points.
 
 
 def _name(name):
     return name.replace("(a=0.0)", "(α=0)").replace("(a=0.5)", "(α=0.5)")
+
+
+def _titled(label, text):
+    """Real results need no label. Simulated and scripted ones keep it, so nobody can mistake them."""
+    return text if label == "Live Gemini" else f"{label} · {text}"
 
 
 def _error(value):
@@ -55,7 +60,7 @@ def _figure(height, title, note, rows, cols, **kwargs):
     fig, axes = plt.subplots(rows, cols, figsize=(WIDTH, height), layout="constrained", **kwargs)
     fig.get_layout_engine().set(h_pad=.08, w_pad=.08)
     fig.suptitle(title, fontsize=12, fontweight="bold")
-    fig.supxlabel("\n".join(textwrap.wrap(note, 125)), fontsize=9, color=MUTED)
+    fig.supxlabel("\n".join(textwrap.wrap(note, 112)), fontsize=9, color=MUTED)
     return fig, axes
 
 
@@ -93,7 +98,7 @@ def _reference(ax, y, method, label):
 def feedback_figure(data):
     """Figure 1: verbal and quantitative feedback over the iterations, on zoomed axes."""
     c = data["convergence"]
-    fig, axes = _figure(5.9, f"{data['label']} · Verbal and quantitative feedback (b=15, R=15 km, α=0, β=1)",
+    fig, axes = _figure(5.8, _titled(data["label"], "Verbal and quantitative feedback (15 stations, 15 km, α=0, β=1)"),
                         "The vertical axes do not start at zero. At α=0 the coverage guarantee is 0, so no bound "
                         "is drawn. " + data["notes"]["means"], 3, 2, height_ratios=[1, 1, .2])
     both = [r for rows in c["modes"].values() for r in rows]
@@ -110,12 +115,12 @@ def feedback_figure(data):
                 references.append(c["opt_coverage"]/scale)
                 _reference(ax, references[1], "Exact-ILP", "Exact-ILP optimum")
             ax.set_ylim(*_limits(_ends(both, kind, scale) + references))  # Same axis for both methods.
-            ax.set_title(f"{method}: {'population coverage' if kind == 'coverage' else 'advice alignment'}")
+            ax.set_title(f"{method}: {'population coverage' if kind == 'coverage' else 'advice score'}")
             ax.set_xticks(x)
             _grid(ax)
         axes[1, col].set_xlabel("Iteration (0 = initial Greedy)")
     axes[0, 0].set_ylabel("Covered population\n(millions of residents)")
-    axes[1, 0].set_ylabel("Advice alignment\n(score, 0 to 1)")
+    axes[1, 0].set_ylabel("Advice score\n(0 to 1)")
     handles = {}
     for ax in axes[0]:
         handles.update({label: handle for handle, label in zip(*ax.get_legend_handles_labels())})
@@ -124,14 +129,14 @@ def feedback_figure(data):
 
 
 def alpha_figure(data):
-    """Figure 2: zoomed coverage and alignment for each alpha, then coverage from zero with its proven bound."""
+    """Figure 2: zoomed coverage and advice score for each alpha, then coverage from zero with its proven bound."""
     rows, opt = data["alpha"], data["convergence"]["opt_coverage"]/1e6
-    fig, axes = _figure(4.6, f"{data['label']} · Coverage and advice alignment by α (b=15, R=15 km, β=1)",
+    fig, axes = _figure(4.6, _titled(data["label"], "Coverage and advice score by α (15 stations, 15 km, β=1)"),
                         "The vertical axes in A and B do not start at zero. C shows the same coverage from zero, "
                         "together with the guarantee. " + data["notes"]["means"], 2, 3, height_ratios=[1, .24])
     zoomed, right, full = axes[0]
     x = range(len(rows))
-    names = [f"{r['alpha']:g}" + ("\nGreedy" if r["method"] == "Greedy" else "") for r in rows]
+    names = [f"{r['alpha']:g}" for r in rows]
     for ax, kind, scale in ((zoomed, "coverage", 1e6), (right, "alignment", 1.), (full, "coverage", 1e6)):
         for method in ("LEG-Verbal", "Greedy"):
             own = [(i, r) for i, r in enumerate(rows) if r["method"] == method]
@@ -143,7 +148,7 @@ def alpha_figure(data):
             _reference(ax, opt, "Exact-ILP", "Exact-ILP optimum (OPT)")
         ax.set_xticks(list(x), names)
         ax.margins(x=.1)
-        ax.set_xlabel("Guarantee parameter α")
+        ax.set_xlabel("α (1 = Greedy)")
         _grid(ax)
     full.plot(x, [r["bound"]/1e6 for r in rows], color=INK, marker="_", markersize=12, markeredgewidth=2.5,
               linewidth=1.2, linestyle="--", label=r"Theorem 4.1 lower bound, $(1-e^{-\alpha})\,$OPT", clip_on=False,
@@ -153,17 +158,17 @@ def alpha_figure(data):
     full.set_ylim(0, max(_ends(rows, "coverage", 1e6) + [opt])*1.06)
     for ax in (zoomed, full):
         ax.set_ylabel("Covered population (millions)")
-    right.set_ylabel("Advice alignment (score, 0 to 1)")
+    right.set_ylabel("Advice score (0 to 1)")
     zoomed.set_title("A. Coverage, zoomed")
-    right.set_title("B. Advice alignment, zoomed")
+    right.set_title("B. Advice score, zoomed")
     full.set_title("C. Coverage and guarantee")
     _legend_row(fig, axes, *full.get_legend_handles_labels())
     return fig
 
 
 def comparison_figure(data):
-    """Figure 3: all methods, then sensitivity to budget and radius."""
-    fig, axes = _figure(7.4, f"{data['label']} · Comparison across methods, budgets and radii",
+    """Figure 3: all methods, then sensitivity to the number of stations and the radius."""
+    fig, axes = _figure(7.6, _titled(data["label"], "Comparison by method, number of stations and radius"),
                         "The axes do not start at zero. Error bars show ± sample SD. Exact-ILP, Greedy and "
                         "Equity-ILP are deterministic, so they have none. Points in B, C and D are shifted sideways so "
                         "that equal values stay visible. " + data["notes"]["means"], 3, 2, height_ratios=[1, 1, .24])
@@ -174,18 +179,18 @@ def comparison_figure(data):
               name + (" (α=0)" if name == "LEG-Quantitative" else ""), xerr=[_error(r["coverage_pct_sd"])], linestyle="none")
     ax.margins(.08)
     ax.set_xlabel("Coverage (% of represented population)")
-    ax.set_ylabel("Advice alignment (score, 0 to 1)")
-    ax.set_title("A. Coverage and alignment (b=15, R=15 km)")
+    ax.set_ylabel("Advice score (0 to 1)")
+    ax.set_title("A. Coverage and advice score\n(15 stations, 15 km)")
     _grid(ax, "both")
     handles.update({label: handle for handle, label in zip(*ax.get_legend_handles_labels())})
     handles = {label: handle.lines[0] for label, handle in handles.items()}  # Marker only.
-    score, share = "Advice alignment (score, 0 to 1)", "Coverage (% of represented population)"
-    panels = ((axes[0, 1], "budget", "budget", "alignment", 5., "Facility budget b (stations)", score,
-               "B. Alignment by budget (R=15 km, LEG α=0.5)"),
-              (axes[1, 0], "radius", "radius_km", "coverage_pct", 7., "Coverage radius R (km)", share,
-               "C. Coverage by radius (b=15, LEG α=0.5)"),
-              (axes[1, 1], "radius", "radius_km", "alignment", 7., "Coverage radius R (km)", score,
-               "D. Alignment by radius (b=15, LEG α=0.5)"))
+    score, share = "Advice score (0 to 1)", "Coverage (% of represented population)"
+    panels = ((axes[0, 1], "budget", "budget", "alignment", 5., "Number of stations", score,
+               "B. Advice score by number of stations\n(15 km, LEG α=0.5)"),
+              (axes[1, 0], "radius", "radius_km", "coverage_pct", 7., "Coverage radius (km)", share,
+               "C. Coverage by radius\n(15 stations, LEG α=0.5)"),
+              (axes[1, 1], "radius", "radius_km", "alignment", 7., "Coverage radius (km)", score,
+               "D. Advice score by radius\n(15 stations, LEG α=0.5)"))
     for ax, key, variable, kind, spacing, xlabel, ylabel, title in panels:
         methods = [m for m in ("Exact-ILP", "Greedy", "Equity-ILP", "LEG-Verbal")
                    if any(r["method"] == m for r in data[key])]
@@ -211,9 +216,9 @@ def spatial_figure(data):
     fig = plt.figure(figsize=(WIDTH, 9.2), layout="constrained")
     fig.get_layout_engine().set(h_pad=.08, w_pad=.06)
     grid = fig.add_gridspec(2, len(shown), height_ratios=[1.75, 1])
-    fig.suptitle(f"{maps['label']} · Selected sites and stations per district (b={maps['budget']}, "
-                 f"R={maps['radius_km']:g} km)", fontsize=12, fontweight="bold")
-    fig.supxlabel("\n".join(textwrap.wrap(data["notes"]["single"] + " Coverage is % of represented population.", 125)),
+    fig.suptitle(_titled(maps["label"], f"Selected sites and stations per district ({maps['budget']} stations, "
+                 f"{maps['radius_km']:g} km)"), fontsize=12, fontweight="bold")
+    fig.supxlabel("\n".join(textwrap.wrap(data["notes"]["single"] + " Coverage is % of represented population.", 112)),
                   fontsize=9, color=MUTED)
     places = maps["localities"]
     lat = [p["lat"] for p in places]
@@ -228,7 +233,7 @@ def spatial_figure(data):
                    marker=style["marker"], linewidths=1.6, edgecolors=style["color"] if style["hollow"] else "white",
                    facecolors="none" if style["hollow"] else style["color"])
         ax.set_aspect(1/math.cos(math.radians((min(lat)+max(lat))/2)))
-        ax.set_title(f"{_name(name)}\ncoverage {method['coverage_pct']:.1f}%\nalignment {method['alignment']:.2f}")
+        ax.set_title(f"{_name(name)}\ncoverage {method['coverage_pct']:.1f}%\nadvice score {method['alignment']:.2f}")
         ax.set_xticks([34.5, 35.5])
         ax.set_xlabel("Longitude (°E)")
         ax.tick_params(labelleft=i == 0)
@@ -276,7 +281,7 @@ def interactive_map(data):
         symbol = "○" if style["hollow"] else "●"
         group = folium.FeatureGroup(show=name.startswith("LEG-"), name=(
             f"<span style='color:{style['color']};font-size:16px'>{symbol}</span> <b>{title}</b><br>"
-            f"{method['coverage_pct']:.1f}% covered, alignment {method['alignment']:.2f}, Gini {method['gini']:.2f}"))
+            f"{method['coverage_pct']:.1f}% covered, advice score {method['alignment']:.2f}, Gini {method['gini']:.2f}"))
         for s in method["sites"]:
             folium.Circle([s["lat"], s["lon"]], radius=maps["radius_km"]*1000, color=style["color"], weight=1,
                           fill=True, fill_opacity=.06, interactive=False).add_to(group)
@@ -298,9 +303,9 @@ def interactive_map(data):
         "<div style='position:fixed;bottom:44px;left:12px;z-index:9999;max-width:min(290px,40vw);"
         "background:rgba(255,255,255,.95);padding:10px 14px;border-radius:8px;border:1px solid #CBD5E1;"
         "font:13px/1.45 Arial,sans-serif;color:#191919'>"
-        f"<b>{maps['label']} · LEG-Israel</b><br>{len(places):,} localities, {maps['total_population']:,} "
-        f"represented residents<br>Budget b={maps['budget']} stations, radius R={maps['radius_km']:g} km<br>"
-        "Coverage is a share of represented residents. Alignment and Gini run from 0 to 1.<br>"
+        f"<b>{_titled(maps['label'], 'LEG-Israel')}</b><br>{len(places):,} localities, {maps['total_population']:,} "
+        f"represented residents<br>{maps['budget']} stations, radius {maps['radius_km']:g} km<br>"
+        "Coverage is a share of represented residents. Advice score and Gini run from 0 to 1.<br>"
         f"Turn methods on or off at the top right.<br>{note}</div>"))
     return view
 

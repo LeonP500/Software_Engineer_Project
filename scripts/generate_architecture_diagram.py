@@ -1,6 +1,6 @@
 """Draw docs/component_diagram.png, the component diagram of the report (section 2.5).
 
-The figure is 3.4 inches wide, about half an A4 page, so font sizes here are the printed sizes.
+The figure is 6.7 inches wide, the text width of an A4 page, so font sizes here are the printed sizes.
 """
 
 from __future__ import annotations
@@ -16,11 +16,9 @@ from matplotlib.patches import FancyBboxPatch
 ROOT = Path(__file__).resolve().parents[1]
 OUT_PATH = ROOT / "docs" / "component_diagram.png"
 
-WIDTH, HEIGHT = 3.4, 4.62  # Inches. One data unit is one inch.
+WIDTH, HEIGHT = 6.7, 1.82  # Inches. One data unit is one inch.
 INK, GREY = "#0F172A", "#334155"
-TITLE, BODY = 8.5, 7.0  # Points at half a page wide.
-LEFT, MAIN = 0.05, 2.0  # Left edge and width of the main column.
-SMALL, SOLVERS, GAP = 0.42, 0.98, 0.17
+TITLE, BODY = 9.0, 7.5  # Points at full text width.
 
 
 def box(ax, x, y, w, h, title, body, fill, edge):
@@ -46,31 +44,29 @@ def draw():
     ax.set_ylim(0, HEIGHT)
     ax.axis("off")
 
-    steps = [
-        ("Data loader", "data_loader.py", "#EFF6FF", "#2563EB"),
-        ("Solvers", "greedy.py: Greedy, GuidedGreedy\nilp.py: Exact-ILP, Equity-ILP", "#ECFDF5", "#059669"),
-        ("Evaluator", "evaluator.py", "#FEF3C7", "#B45309"),
-        ("Validator", "validator.py", "#FEF3C7", "#B45309"),
-        ("Experiment runner", "experiments.py, run_store.py", "#F5F3FF", "#7C3AED"),
-        ("Result files", "CSV and JSON", "#F8FAFC", "#475569"),
-        ("Figures and map", "figure_data.py, visualization.py", "#F8FAFC", "#475569"),
-    ]
-    middle, top = LEFT + MAIN/2, HEIGHT - 0.05
-    for i, (title, body, fill, edge) in enumerate(steps):
-        height = SOLVERS if title == "Solvers" else SMALL
-        if i:
-            arrow(ax, (middle, top), (middle, top - GAP))
-            top -= GAP
-        box(ax, LEFT, top - height, MAIN, height, title, body, fill, edge)
-        if title == "Solvers":
-            # LEG is the only solver that talks to the language model.
-            leg = (LEFT + 0.75, top - height + 0.07, MAIN - 0.85, 0.38)
-            box(ax, *leg, "LEG", "leg.py", "#FFFFFF", edge)
-            level, client = leg[1] + leg[3]/2, LEFT + MAIN + 0.3
-            box(ax, client, level - 0.27, WIDTH - client - 0.05, 0.54, "Language-\nmodel client",
-                "llm_client.py", "#FFF1F2", "#E11D48")
-            arrow(ax, (leg[0] + leg[2], level), (client, level), "<|-|>")
-        top -= height
+    blue, green, amber = ("#EFF6FF", "#2563EB"), ("#ECFDF5", "#059669"), ("#FEF3C7", "#B45309")
+    violet, slate, red = ("#F5F3FF", "#7C3AED"), ("#F8FAFC", "#475569"), ("#FFF1F2", "#E11D48")
+    high, low, tall, small = 0.86, 0.05, 0.91, 0.56  # Upper row runs left to right, lower row right to left.
+    middle = high + 0.25
+    box(ax, 0.05, middle, 1.05, 0.41, "Data loader", "data_loader.py", *blue)
+    box(ax, 1.33, high, 2.4, tall, "Solvers", "", *green)
+    box(ax, 1.43, high+0.13, 0.8, 0.44, "LEG", "leg.py", "#FFFFFF", green[1])
+    for y, line in ((0.6, "greedy.py: Greedy,"), (0.48, "GuidedGreedy"), (0.305, "ilp.py: Exact-ILP,"), (0.185, "Equity-ILP")):
+        ax.text(2.36, high+y, line, ha="left", va="center", fontsize=BODY, color=GREY)
+    box(ax, 3.96, middle, 1.03, 0.41, "Evaluator", "evaluator.py", *amber)
+    box(ax, 5.17, middle, 1.48, 0.41, "Validator", "validator.py", *amber)
+    box(ax, 5.17, low, 1.48, small, "Experiment runner", "experiments.py,\nrun_store.py", *violet)
+    box(ax, 3.96, low, 1.03, small, "Result files", "CSV and JSON", *slate)
+    box(ax, 2.36, low, 1.37, small, "Figures and map", "figure_data.py,\nvisualization.py", *slate)
+    box(ax, 1.05, low, 1.11, small, "Language-\nmodel client", "llm_client.py", *red)
+
+    row, below = middle + 0.205, low + small/2
+    for start, end in ((1.10, 1.33), (3.73, 3.96), (4.99, 5.17)):
+        arrow(ax, (start, row), (end, row))
+    arrow(ax, (5.91, middle), (5.91, low+small))
+    for start, end in ((5.17, 4.99), (3.96, 3.73)):
+        arrow(ax, (start, below), (end, below))
+    arrow(ax, (1.83, high+0.13), (1.83, low+small), "<|-|>")  # LEG is the only solver that calls the model.
     return fig
 
 

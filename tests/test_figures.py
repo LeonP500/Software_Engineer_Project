@@ -225,3 +225,18 @@ def test_alignment_by_radius_comes_from_the_same_export(tmp_path):
     rows[0]["coverage_pct_mean"] = 70.
     with pytest.raises(ValueError, match="does not belong"):
         visualization._with_alignment(rows, path)
+
+
+def test_titles_use_report_words(sample):
+    """Real results carry no provider label. Simulated ones stay marked in every figure and in the map."""
+    data = sample[1]
+    live = dict(data, label="Live Gemini", map=dict(data["map"], label="Live Gemini"))
+    for build in visualization.FIGURES.values():
+        for shown, marked in ((live, False), (data, True)):
+            fig = build(shown)
+            texts = " ".join(t.get_text() for t in fig.findobj(plt.Text)).lower()
+            assert fig._suptitle.get_text().startswith("Offline simulation · ") is marked
+            assert "live gemini" not in texts and "alignment" not in texts and "budget" not in texts
+            plt.close(fig)
+    assert "Offline simulation" in visualization.interactive_map(data).get_root().render()
+    assert "Live Gemini" not in visualization.interactive_map(live).get_root().render()
