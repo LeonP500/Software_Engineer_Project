@@ -175,11 +175,17 @@ LEG uses β = 1 and 5 iterations. Tests of stations and radius use LEG-Verbal wi
 
 **Most of the gain comes early, but the plans do not settle.** In eight of the nine configurations, iteration 1 gave about 85% or more of the final gain in advice score. The exception is 20 stations, where iteration 1 gave no gain. Still, 72 of the 80 final verbal runs changed the plan in the last iteration. LEG returns its last plan, which is not always its best one.
 
+**One real run.** This is LEG-Verbal in the base case with α = 0, replicate 1. Iteration 1 moved one station from North to Haifa. The score rose from 0.892 to 0.958, and 28,495 fewer residents were covered. The model's feedback included: "For the next iteration, move 1 facility back from Haifa to the North district to restore its count to 5 …". Iteration 2 did so, and the score returned to 0.892. The next feedback asked for at least 2 stations in Center, which already had 3. This is one run, not proof of a cause.
+
 **Verbal or quantitative feedback?** All 10 quantitative runs ended with the same plan. Its advice score was slightly higher than the verbal average, 0.958 against 0.954, with higher coverage. The paper found the opposite order for advice: verbal feedback scored higher there [1, Section 5.2]. Our comparison is not a fair test of wording alone, because only LEG-Quantitative sees its own score. The two versions also use 5 and 10 requests per run.
 
 **α had no clear effect.** From α = 0 to 0.75, the averages stay between 93.8% and 94.9% coverage and between 0.945 and 0.956 in score, without a steady trend. The paper reports more coverage and a lower score as α grows. The guarantee held in all 90 runs but is far below the results. It promises 0% to 53% of the best coverage for these α values, while our lowest run reached 92.7%.
 
-**Equity-ILP helps some districts and hurts another.** Compared with Exact-ILP in the base case, coverage rises from 92.3% to 93.1% in the North and from 88.0% to 92.7% in the South. In Judea & Samaria, which gets no extra regional weight, it falls from 82.5% to 62.6%. The Gini index gets worse, from 0.036 to 0.058. The pattern is not the same in every setting: with 20 stations, the South also loses slightly.
+**Equity-ILP helps some districts and hurts another.** Compared with Exact-ILP in the base case, coverage rises from 92.3% to 93.1% in the North and from 88.0% to 92.7% in the South. In Judea & Samaria, which gets no extra regional weight, it falls from 82.5% to 62.6%. The Gini index gets worse, from 0.036 to 0.058. The pattern is not the same in every setting: with 20 stations, the South also loses slightly. Among the plans in Figure 4, only Equity-ILP has a station near Eilat, at the southern tip.
+
+![Figure 4](../final/results/fig4_maps.png)
+
+**Figure 4.** Sites chosen in the base case. The run with α = 0 is the one described above.
 
 **Tel Aviv rarely gets a station.** One advice sentence asks for a station in every district. Only 14 of the 90 LEG runs placed one in Tel Aviv, and no other method did. Its residents were still at least 99.8% covered in the plans of the other methods, by stations in nearby districts.
 
@@ -235,10 +241,10 @@ On average, LEG followed the advice better than the other methods with 15 and 20
 |---|---|
 | Antigravity / Gemini | Understanding the paper, first code, first advice sentences, first report and slides (reported by Leon) |
 | ChatGPT and Codex | Audit, corrected data, algorithms and tests |
-| Claude and Claude Code | Independent checks, final protocol code, figures and report drafts |
+| Claude and Claude Code | Independent checks, final protocol code, figures, report drafts and slides |
 | Gemini 3.5 Flash-Lite | Part of the method: suggests district numbers and writes feedback |
 
-**How the output was checked.** 237 automatic tests pass. The full experiment was rehearsed with a fake provider before the real run. Separate code, also written with AI, recalculated coverage, advice score and Gini for every saved plan from the raw log, and all values matched. Checks by the students: Leon [TO CONFIRM], Adham [TO CONFIRM].
+**How the output was checked.** 242 automatic tests pass. The full experiment was rehearsed with a fake provider before the real run. Separate code, also written with AI, recalculated coverage, advice score and Gini for every saved plan from the raw log, and all values matched. Checks by the students: Leon [TO CONFIRM], Adham [TO CONFIRM].
 
 ### Sources
 

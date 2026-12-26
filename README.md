@@ -59,7 +59,7 @@ ALL HAND-VERIFIED TOY CHECKS PASSED SUCCESSFULLY!
 python -m pytest -q
 ```
 
-Expected result: `237 passed`, in about one minute. The tests use no internet and no key.
+Expected result: `242 passed`, in about one minute. The tests use no internet and no key.
 
 ## Replay the saved experiments offline
 
@@ -119,8 +119,9 @@ To start the run, use the same command with `--authorize-live` instead of `--dry
 
 | Place | Content |
 |---|---|
-| `final/report.pdf`, `final/presentation.pptx` | Report and slides **[AFTER RUN]** |
-| `final/results/` | Tables, settings, four figures and an interactive map of the final run |
+| `final/report.pdf` | Report **[AFTER RUN]** |
+| `final/presentation.pptx` | Hebrew slides with speaker notes |
+| `final/results/` | Tables, settings, five figures and an interactive map of the final run |
 | `runs/live/2a9697594dc747149f4f0c36a9dd9e68/` | Evidence of the final run: every request, model reply, seed and plan. Only in the ZIP |
 | `runs/` | Every new run gets its own folder here |
 
@@ -143,6 +144,15 @@ The `final/` files and the run evidence are included in the submission ZIP. In a
 | `docs/quality-audit/` | Notes on the data ([S1_FROZEN.md](docs/quality-audit/S1_FROZEN.md)) and the algorithms ([S2_ALGORITHMS.md](docs/quality-audit/S2_ALGORITHMS.md)) |
 
 **Data sources:** the population and age register of the Population and Immigration Authority (data.gov.il), and the 2024 locality files of the Central Bureau of Statistics. The date of the population data is unknown, and it is not an official population estimate.
+
+## Build the report and the slides
+
+```bash
+python scripts/build_report.py
+python scripts/build_presentation.py
+```
+
+The first command writes `docs/report_draft.pdf` from `docs/report_draft.md`. With `--final` it writes `final/report.pdf`, but only when no `[TO CONFIRM]` is left in the draft. The second command writes `final/presentation.pptx` with the numbers from `final/results/`. It replaces the file, so save changes made in PowerPoint under another name. The draft and its PDF are in the repository, not in the submission ZIP.
 
 ## Development status
 

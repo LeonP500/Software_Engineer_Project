@@ -209,27 +209,22 @@ def comparison_figure(data):
     return fig
 
 
-def spatial_figure(data):
-    """Figure 4: one map per method, so no selected site can hide another method's site."""
-    maps = data["map"]
-    shown = [n for n in ("Exact-ILP", "Equity-ILP", "LEG-Verbal (a=0.5)", "LEG-Verbal (a=0.0)") if n in maps["methods"]]
-    fig = plt.figure(figsize=(WIDTH, 9.2), layout="constrained")
-    fig.get_layout_engine().set(h_pad=.08, w_pad=.06)
-    grid = fig.add_gridspec(2, len(shown), height_ratios=[1.75, 1])
-    fig.suptitle(_titled(maps["label"], f"Selected sites and stations per district ({maps['budget']} stations, "
-                 f"{maps['radius_km']:g} km)"), fontsize=12, fontweight="bold")
-    fig.supxlabel("\n".join(textwrap.wrap(data["notes"]["single"] + " Coverage is % of represented population.", 112)),
-                  fontsize=9, color=MUTED)
+def _shown(maps):
+    return [n for n in ("Exact-ILP", "Equity-ILP", "LEG-Verbal (a=0.5)", "LEG-Verbal (a=0.0)") if n in maps["methods"]]
+
+
+def _map_row(fig, grid, maps, dot=60):
+    """One map per method in the first grid row, so no selected site can hide another method's site."""
     places = maps["localities"]
     lat = [p["lat"] for p in places]
     largest = max(p["population"] for p in places)
     first = None
-    for i, name in enumerate(shown):
+    for i, name in enumerate(_shown(maps)):
         ax = first = fig.add_subplot(grid[0, i], sharex=first, sharey=first)
         method, style = maps["methods"][name], STYLE[_name(name)]
-        ax.scatter([p["lon"] for p in places], lat, s=[3+30*(p["population"]/largest)**.5 for p in places],
+        ax.scatter([p["lon"] for p in places], lat, s=[(3+30*(p["population"]/largest)**.5)*dot/60 for p in places],
                    c="#C3C9D3", linewidths=0, rasterized=True)
-        ax.scatter([s["lon"] for s in method["sites"]], [s["lat"] for s in method["sites"]], s=60, zorder=5,
+        ax.scatter([s["lon"] for s in method["sites"]], [s["lat"] for s in method["sites"]], s=dot, zorder=5,
                    marker=style["marker"], linewidths=1.6, edgecolors=style["color"] if style["hollow"] else "white",
                    facecolors="none" if style["hollow"] else style["color"])
         ax.set_aspect(1/math.cos(math.radians((min(lat)+max(lat))/2)))
@@ -240,6 +235,32 @@ def spatial_figure(data):
         ax.grid(alpha=.25)
         if i == 0:
             ax.set_ylabel("Latitude (°N)")
+
+
+def map_figure(data):
+    """Report Figure 4: only the maps, small enough for the last page of section 3."""
+    maps = data["map"]
+    fig = plt.figure(figsize=(WIDTH, 3.7), layout="constrained")
+    fig.get_layout_engine().set(h_pad=.05, w_pad=.06)
+    fig.suptitle(_titled(maps["label"], f"Selected sites ({maps['budget']} stations, {maps['radius_km']:g} km)"),
+                 fontsize=12, fontweight="bold")
+    fig.supxlabel("\n".join(textwrap.wrap(data["notes"]["single"], 112)), fontsize=9, color=MUTED)
+    _map_row(fig, fig.add_gridspec(1, len(_shown(maps))), maps, dot=34)
+    return fig
+
+
+def spatial_figure(data):
+    """The maps with a chart of stations per district."""
+    maps = data["map"]
+    shown = _shown(maps)
+    fig = plt.figure(figsize=(WIDTH, 9.2), layout="constrained")
+    fig.get_layout_engine().set(h_pad=.08, w_pad=.06)
+    grid = fig.add_gridspec(2, len(shown), height_ratios=[1.75, 1])
+    fig.suptitle(_titled(maps["label"], f"Selected sites and stations per district ({maps['budget']} stations, "
+                 f"{maps['radius_km']:g} km)"), fontsize=12, fontweight="bold")
+    fig.supxlabel("\n".join(textwrap.wrap(data["notes"]["single"] + " Coverage is % of represented population.", 112)),
+                  fontsize=9, color=MUTED)
+    _map_row(fig, grid, maps)
     ax = fig.add_subplot(grid[1, :])
     width = .84/len(shown)
     for i, name in enumerate(shown):
@@ -314,6 +335,7 @@ FIGURES = {
     "fig1_verbal_vs_quantitative.png": feedback_figure,
     "fig2_alpha_tradeoff.png": alpha_figure,
     "fig3_budget_and_radius_comparison.png": comparison_figure,
+    "fig4_maps.png": map_figure,
     "fig4_spatial_and_district_comparison.png": spatial_figure,
 }
 

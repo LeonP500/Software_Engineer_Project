@@ -151,11 +151,10 @@ def test_nothing_hidden_clipped_or_tiny(sample, build):
         for (a, one), (b, two) in combinations(boxes, 2):
             assert not one.padded(-1).overlaps(two.padded(-1)), f"Overlap: {a} and {b}"
         legends = fig.findobj(plt.matplotlib.legend.Legend)
-        assert len(legends) == 1
-        frame = legends[0].get_window_extent(renderer)
+        assert len(legends) == (build is not visualization.map_figure)  # There the panel titles name the methods.
         plots = [ax for ax in fig.axes if ax.axison]
         for ax in plots:
-            assert not frame.overlaps(ax.get_window_extent(renderer)), "Legend covers data"
+            assert not legends or not legends[0].get_window_extent(renderer).overlaps(ax.get_window_extent(renderer)), "Legend covers data"
             assert ax.get_xlabel() or ax.get_subplotspec().rowspan.stop < ax.get_subplotspec().get_gridspec().nrows
         plt.close(fig)
 
@@ -171,6 +170,9 @@ def test_every_site_and_count_is_drawn(sample):
         assert len(background.get_offsets()) == instance.num_localities and len(sites.get_offsets()) == 15
         (x0, x1), (y0, y1) = ax.get_xlim(), ax.get_ylim()
         assert all(x0 < x < x1 and y0 < y < y1 for x, y in sites.get_offsets())
+    compact = visualization.map_figure(data)
+    assert [len(ax.collections[1].get_offsets()) for ax in compact.axes] == [15]*4
+    plt.close(compact)
     assert sum(b.get_height() for b in bars.patches) == 4*15
     assert len(bars.patches) == 4*len(instance.districts)
     plt.close(fig)

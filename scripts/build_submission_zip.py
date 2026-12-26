@@ -52,7 +52,7 @@ DOCUMENTS = {"final/report.pdf": (b"%PDF", "docs/LEG_Israel_Project_Report.pdf")
 EXPORT = ["experiment_config.json", "experiment_runs_raw.csv", "experiment_summary.csv",
           "experiment_iterations.csv", "figure_data.json", "fig1_verbal_vs_quantitative.png",
           "fig2_alpha_tradeoff.png", "fig3_budget_and_radius_comparison.png",
-          "fig4_spatial_and_district_comparison.png", "israel_allocation_map.html"]
+          "fig4_maps.png", "fig4_spatial_and_district_comparison.png", "israel_allocation_map.html"]
 
 OLD_NOTE = """experiment_runs_raw.csv in this folder is from an EARLIER experiment on an older dataset.
 It is NOT a result of this project. Two tests and the archive check read it.
