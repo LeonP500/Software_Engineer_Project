@@ -1,6 +1,23 @@
 # S7 · Trial submission ZIP · 26 December 2026
 
-**This is a trial, not the submission.** Performed offline by Claude Code (Claude Opus 5.6) at Adham's request. Human review is pending. The ZIP was built outside the repository with the real builder functions. Only `final/report.pdf` was replaced by the draft report, which still has five `[TO CONFIRM]` markers.
+**This is a trial, not the submission.** Performed offline by Claude Code (Claude Opus 5.6) at Adham's request. Human review is pending. The ZIP was built outside the repository with the real builder functions. Only `final/report.pdf` was replaced by the draft report, which still has open `[TO CONFIRM]` markers: five in the first two trials, six in the third.
+
+## Third trial, after the second round of corrections
+
+Built from commit `4aed0c5`, 316 files, 5.3 MB, SHA-256 `c0c562a355d26fa8af8be596a52804fa52c04415e677e37555250b6e0606094d`. The checks ran in a clean folder with a space in its name and without `.git`, with the project environment. The network was not blocked in this trial.
+
+| Check | Result |
+|---|---|
+| Full test suite, in five parallel parts | PASS, 301 of 301 |
+| Full test suite in the repository at the same commit | PASS, 301 of 301 |
+| Small example | PASS, gains 10, 4 and 3 |
+| Portable check, also without Git on the path | PASS, 13 of 13 checks |
+| Strict replay | PASS. Summary, iterations, figure data and the five pictures are identical to `final/results/`. The raw table, settings and map differ, as the README explains |
+| Best advice score | PASS, 0.9051, 0.9720 and 0.9787, and 0.8614 with the five protected picks |
+| Keys, `.env` files, personal paths | None found by the builder |
+| Windows, macOS, fresh installation, redraw command, scripted run, live dry run | NOT RUN in this trial |
+
+The builder still reports one missing file: `final/report.pdf`.
 
 ## Second trial, after the audit corrections
 
@@ -17,7 +34,7 @@ Built from commit `64351af` in the same way, 316 files, 5.3 MB, SHA-256 `6b29ad7
 | Redraw, best advice score, scripted run, live dry run, slides | PASS. The dry run sent nothing |
 | macOS | NOT RUN |
 
-The builder still reports one missing file: `final/report.pdf`. The rest of this page describes the first trial.
+The builder still reports one missing file: `final/report.pdf`. The sections from "First trial" on describe the first trial.
 
 ## First trial, at commit `3c5ee01`
 
