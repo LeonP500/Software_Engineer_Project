@@ -209,6 +209,18 @@ python scripts/run_experiments.py --mode live --profile full --authorize-live \
 
 **Extra offline analysis, added after the run.** [`scripts/best_alignment.py`](../../scripts/best_alignment.py) checks every division of the stations among districts. The highest possible advice scores are 0.9051, 0.9720 and 0.9787 for 10, 15 and 20 stations. It ignores coverage.
 
+**The 10-station result, added after the run on 26 December 2026.** The same script now also covers LEG with 10 stations, 15 km, α = 0.5 and β = 1. Five picks are protected there. With β = 1 a protected pick must have the highest gain. The script reads the first five sites from the Greedy row in `final/results/` and checks that each one is the only best site:
+
+| Pick | Site | District | Gain | Next best gain |
+|---:|---|---|---:|---:|
+| 1 | Ganne Tiqwa | Center | 3,248,551 | 3,234,752 |
+| 2 | Ma'ale HaHamisha | Jerusalem | 1,762,552 | 1,760,914 |
+| 3 | Basmat Tab'un | North | 1,068,652 | 1,023,490 |
+| 4 | Gan Yoshiyya | Center | 873,385 | 855,478 |
+| 5 | Gedera | Center | 756,131 | 755,924 |
+
+There are no ties, so no proposal can change these picks. With them fixed, the highest advice score over the 462 divisions of the other five stations is 0.8614476. Exact-ILP has 0.8918. ChatGPT found the same values, as reported by Adham. A separate temporary script confirmed in the raw run: all 50 rounds start with these five sites, Center got 3 stations in all 50, and 26 repaired proposals asked for only 2 in Center. In the other 24 rounds the plan had the same district counts as the repaired proposal. This explanation covers only this setting.
+
 **How other numbers in the report were found.** A temporary read-only script, not in the repository, read the run journal:
 
 - 72 of 80 final verbal runs have different district counts after iterations 4 and 5. The same 72 have different sites. For the quantitative runs it is 3 of 10.

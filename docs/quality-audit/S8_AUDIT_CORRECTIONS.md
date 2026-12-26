@@ -23,6 +23,8 @@ Done offline by Claude Code (Claude Opus 5.6) at Adham's request. The audit look
 
 `python scripts/verify_results.py` needs only the Python standard library. It has no network code, imports nothing from `src/` and writes nothing. It stops with exit code 1 at the first failed check and with 2 if the raw run is missing.
 
+*This describes the check at commit `64351af`. The second round below added a 13th check.*
+
 - **Files:** hashes of data, advice, manifest, journal and the 17 program files in the run manifest. The journal hash chain, 107 claims and 107 receipts.
 - **Runs:** 107 runs in the planned order, 90 valid and 2 failed LEG runs, both replacements, and every seed.
 - **Requests:** 891 requests, 856 reply digests, 35 repeated server errors, and that each proposal is the one in the reply.
@@ -66,6 +68,26 @@ As reported by Adham, the chat supervisor (Claude) checked commit `aa5a6b9` on 2
 | 3.6, One real run | The quote is part of the model's feedback, not all of it |
 | 3.6, Running time | The ILP times depend on the setting, and both LEG times are averages |
 | 3.6, Tel Aviv, ties, limits | "Nearby districts", "advice score" and "variables" are named again |
+
+## Second round, after two reviews of `f4acd71`
+
+Codex B and Claude Code each reviewed commit `f4acd71` on 26 December 2026. The chat supervisor (Claude) checked their findings, and ChatGPT added five requirements, both as reported by Adham. **All of these are AI checks, not human reviews.** No reviewer found a wrong number in the results or an error in the algorithms. Their files stay private. Claude Code made these corrections offline at Adham's request:
+
+| Topic | Correction | Evidence |
+|---|---|---|
+| 10 stations | The cause of the lower advice score is now explained in report 3.6 and question 7 | [S5B protocol](S5B_PROTOCOL.md), section 9. Two new tests |
+| Feedback in the paper | Question 8: only the advice score was the opposite in the paper. Its quantitative version also had slightly higher coverage | Paper, section 5.2 |
+| Report wording | Example of partial credit (2.2), repaired proposal (2.3), marker for the check by hand (2.6), fixed radius and stations of each test (3.3), Gini (3.4), 891 sent and 850 planned requests (3.5), sources | [report_draft.md](../report_draft.md) |
+| Slides 3, 7 and 9 | "Ours" next to 10 sentences and 5 rounds, the two LEG points have different α, radius 15 km | [presentation.pptx](../../final/presentation.pptx) |
+| Portable check | A 13th check compares all 11 files in `final/results/` with fixed SHA-256 values. Before, small errors in the raw table, repeated columns, some settings, the pictures and the map were not noticed | 9 new cases. A coverage value that is wrong by 0.005 in the real raw table is now refused |
+| ZIP builder | Runs the portable check first. Packs project files only if they are committed and unchanged. Stops on untracked files and symbolic links. Prints three fingerprints | 15 new tests |
+| README and old files | No links to internal notes. The map needs internet. The old outline is marked as old, and the handoff lists the old files | |
+
+**Where the fixed values come from.** They were calculated from commit `f4acd71`, not from the folder that is checked. The summary, the iteration table and `figure_data.json` equal the original live export. The five pictures equal a separate replay in an extracted ZIP, and so does the map, except for random IDs inside it. Codex B compared the raw table and the settings with replays: they differ only in replay times and caching fields. New results need a new review before these values are changed.
+
+**To make space in report section 3,** the running time moved from 3.6 to 3.5, two paragraphs about the possible advice score were joined, and one detail of the example run was cut (the next feedback asked for 2 stations in Center, which had 3). It is still in the notes of slide 8. No limitation or condition was removed.
+
+**Not done:** the optional points in the reviews. Checks of this round are in the update log in [PROJECT_STATUS.md](../../PROJECT_STATUS.md) and in the [trial record](S7_TRIAL_ZIP.md).
 
 ## Data permission
 

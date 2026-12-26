@@ -1,3 +1,5 @@
+**OLD: this outline is from an earlier experiment. It is not valid for the final results.** Use [the final slides](../final/presentation.pptx) and [the questions](presentation_qa_he.md).
+
 # Class Presentation Outline (3–5 Minutes per Student + Q&A)
 
 Designed for a **2-student (8–10 min)** or **3-student (10–13 min)** team, covering every mandatory element in the course rubric.

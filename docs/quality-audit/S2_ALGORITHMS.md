@@ -94,6 +94,8 @@ The tests inspect call order, prompt contents, per-district contributions, feedb
 
 ## Advice alignment · Eq. 2
 
+> **Note of 26 December 2026.** This page describes the state of 24 December 2026. The project now uses [expert_advice_v2.json](../../data/advice/expert_advice_v2.json). Only the wording of advice A7 changed there: "more than 300 small localities (under 2,000 residents)" instead of "nearly 400 dispersed rural localities". The rules, limits and weights below are the same.
+
 The paper sums per-sentence functions and §5.1 describes a synthesized proxy using 20 sentences. The project uses ten [local rules](../../data/expert_advice.json) across four roles. [Evaluation](../../src/evaluator.py) takes the equal-weight arithmetic mean of component scores rounded individually by Python `round(score, 6)` (nearest, ties to even on the represented value). No further rounding is applied to the in-memory mean. This gives each sentence one vote without claiming expert-specific weights. The normalized unrounded sum preserves rankings for a fixed number of rules. Component rounding may merge or change close comparisons. Scores across different rule subsets need qualification.
 
 Let h be the realized counts, n their sum and b the effective budget. For positive n and b, the functions below are clipped to [0, 1].

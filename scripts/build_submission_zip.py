@@ -9,6 +9,9 @@ Places for the final files:
     final/presentation.pptx    the final slides
     final/results/             tables, settings, figures and map of the final run, made by a replay
     runs/live/RUN_ID/          the finished final run, only on our computer. It is not in the repository
+
+Before packing, scripts/verify_results.py must pass. Project files are packed only if they are committed and
+unchanged. Untracked files and symbolic links in the packed folders stop the build.
 """
 
 from __future__ import annotations
@@ -19,11 +22,17 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.verify_results import verify
+
 NAME = "LEG_Israel_Submission_Leon_Adham"
 MARKER = "[AFTER RUN]"  # README text that still waits for the final results.
 OPEN = "[TO CONFIRM"  # The students still have to confirm something.
@@ -77,6 +86,36 @@ def base_files():
     return found, missing
 
 
+def git(*command):
+    done = subprocess.run(["git", "-C", str(ROOT), *command], capture_output=True)
+    if done.returncode:
+        raise SystemExit(f"ERROR: this needs the Git repository. {done.stderr.decode(errors='replace').strip()}")
+    return [entry for entry in done.stdout.decode().split("\0") if entry]
+
+
+def repository_problems(found):
+    """Reasons why the project files are not exactly the committed ones. The run and the report have other checks."""
+    saved = {}
+    for entry in git("ls-tree", "-r", "-z", "--full-tree", "HEAD"):
+        kind, name = entry.split("\t", 1)
+        saved[name] = kind.split()[2]
+    problems = []
+    for rel, path in sorted(found.items()):
+        if not path.is_file():
+            continue  # Reported as missing.
+        data = path.read_bytes()
+        if rel not in saved:
+            problems.append(f"{rel}: not committed in Git")
+        elif hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != saved[rel]:
+            problems.append(f"{rel}: differs from the committed file")
+    folders = [*FOLDERS, "final/results"]
+    problems += [f"{rel}: untracked file in a packed folder"
+                 for rel in git("ls-files", "--others", "--exclude-standard", "-z", "--", *folders) if rel not in found]
+    paths = {p for folder in folders for p in (ROOT/folder).rglob("*")}
+    paths |= {p for path in found.values() for p in (path, *path.parents) if p.is_relative_to(ROOT) and p != ROOT}
+    return problems + [f"{p.relative_to(ROOT).as_posix()}: symbolic link" for p in sorted(paths) if p.is_symlink()]
+
+
 def find_run(chosen):
     """The only full live run, unless --run names one. Returns (folder, problem)."""
     if chosen:
@@ -120,6 +159,9 @@ def run_files(chosen):
         missing.append("final/results: the export and the run evidence have different numbers of executions")
     if not missing:
         missing += stale_results(ROOT/"final/results", export, run.name)
+        lines = []
+        if verify(root=ROOT, run=run, say=lines.append) != 0:
+            missing.append("scripts/verify_results.py did not pass: " + " ".join(lines[-2:]))
     return found, missing
 
 
@@ -214,6 +256,8 @@ def build(found, output, notes):
         for rel, data in contents.items():
             archive.writestr(rel, data)
     print(f"Created {output} ({len(contents)} files, {output.stat().st_size/1e6:.1f} MB)")
+    for name, data in [*((rel, contents[rel]) for rel in DOCUMENTS if rel in contents), (output.name, output.read_bytes())]:
+        print(f"SHA-256 {hashlib.sha256(data).hexdigest()}  {name}")
 
 
 def main() -> None:
@@ -227,10 +271,13 @@ def main() -> None:
 
     base, missing_base = base_files()
     final, missing_final = final_files(args.run)
+    missing_base += repository_problems(base)
+    results = {rel: path for rel, path in final.items() if rel.startswith("final/") and rel != "final/report.pdf"}
+    missing_final += [p for p in repository_problems(results) if p not in missing_base]
     missing = missing_base + missing_final
     report = "\n".join(f"  - {item}" for item in missing)
     if args.check:
-        print(f"Missing for the submission ({len(missing)}):\n{report}" if missing else "Nothing is missing.")
+        print(f"Missing or wrong for the submission ({len(missing)}):\n{report}" if missing else "Nothing is missing.")
         sys.exit(bool(missing))
     if missing_base or (missing and not args.trial):
         raise SystemExit(f"ERROR: the submission is not complete. No ZIP was written.\n{report}")

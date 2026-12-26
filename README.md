@@ -1,7 +1,5 @@
 # LEG-Israel: Placing Emergency Medical Stations with Optimization and Expert Advice
 
-**New here?** Start with the [handoff](https://github.com/LeonP500/Software_Engineer_Project/blob/work/adham-quality-audit/docs/HANDOFF.md) in the project repository: results, decisions, open steps and how to check them.
-
 **Team:** Leon Pasternak and Adham Hamoudy
 
 **Course:** Software Engineering, Semester A, 2026–2027
@@ -61,7 +59,7 @@ ALL HAND-VERIFIED TOY CHECKS PASSED SUCCESSFULLY!
 python -m pytest -q
 ```
 
-Expected result: `275 passed`, in about one minute. The tests use no internet and no key.
+Expected result: `301 passed`, in about one minute. The tests use no internet and no key.
 
 ## Check the saved results
 
@@ -69,13 +67,13 @@ Expected result: `275 passed`, in about one minute. The tests use no internet an
 python scripts/verify_results.py
 ```
 
-This check works on other computers too, where the strict replay below can stop. It needs only Python, no packages and no internet, and it changes nothing. It does not use the code in `src/`. In a few seconds it checks the raw run and calculates all saved plans again. Then it compares them with the tables and `figure_data.json` in `final/results/`. The output should include these lines:
+This check works on other computers too, where the strict replay below can stop. It needs only Python, no packages and no internet, and it changes nothing. It does not use the code in `src/`. In a few seconds it checks the raw run and calculates all saved plans again. Then it compares them with the tables and `figure_data.json` in `final/results/`. Last, it compares all 11 files there, also the pictures and the map, with the fixed SHA-256 values of the reviewed results. The output should include these lines:
 
 ```text
 PASS  Runs: 107 runs in the planned order: 15 without a model, 90 valid and 2 failed LEG runs, 2 replacements
 PASS  Requests and replies: 891 requests with the planned seeds, 856 saved replies match their digests, 35 server errors were repeated
 PASS  Plans: 645 plans calculated again: sites, districts, coverage, advice score, Gini
-ALL 12 CHECKS PASSED
+ALL 13 CHECKS PASSED
 ```
 
 At the end it lists what it does not check, for example solving the ILPs again. If the raw run is missing, it prints `MISSING` and does not count as passed. It passed with Python 3.12 on Ubuntu 24.04 under WSL and on Windows 11, and with Python 3.13 on another Linux system. It is written to work on macOS too, but we did not test that. On Windows, the command can be `py` instead of `python`. Numbers may differ by at most one billionth because of rounding.
@@ -111,7 +109,9 @@ python -c "import json, pathlib; from src.visualization import draw_all; p = pat
 python scripts/best_alignment.py
 ```
 
-This is an extra offline analysis, added after the final run. In a few seconds it checks every way to divide 10, 15 or 20 stations among the districts and prints the highest possible advice score: 0.9051, 0.9720 and 0.9787. It saves nothing.
+This is an extra offline analysis, added after the final run. In a few seconds it checks every way to divide 10, 15 or 20 stations among the districts and prints the highest possible advice score: 0.9051, 0.9720 and 0.9787. These values ignore coverage and protected picks.
+
+It then explains the result with 10 stations, a 15 km radius, α = 0.5 and β = 1. There the first five picks are protected. The program reads them from the Greedy plan in `final/results/` and checks that each one is the only best site, without a tie. So no proposal of the language model can change them. With these five sites fixed, the highest possible advice score is 0.8614. It saves nothing.
 
 ## Try the whole program without a key
 
@@ -150,7 +150,7 @@ To start the run, use the same command with `--authorize-live` instead of `--dry
 | `final/report.pdf` | The report in English, 10 pages |
 | `final/presentation.pptx` | Hebrew slides with speaker notes |
 | `final/results/` | Tables, settings, five figures and an interactive map of the final run |
-| `final/results/israel_allocation_map.html` | The interactive map. It needs internet for the background map |
+| `final/results/israel_allocation_map.html` | The interactive map. It does not work properly without internet |
 | `final/results/fig4_maps.png` | The map as an image, for use without internet |
 | `runs/live/2a9697594dc747149f4f0c36a9dd9e68/` | Evidence of the final run: every request, model reply, seed and plan. Only in the ZIP |
 | `runs/` | Every new run gets its own folder here |
@@ -184,6 +184,10 @@ python scripts/build_presentation.py
 
 The first command works only in the project repository, because the text of the report, `docs/report_draft.md`, is not in the submission ZIP. It writes `docs/report_draft.pdf`. With `--final` it writes `final/report.pdf`, but only when no `[TO CONFIRM]` is left in the text. Until then the repository has only the draft. The second command writes `final/presentation.pptx` with the numbers from `final/results/`. It replaces the file, so save changes made in PowerPoint under another name.
 
-## Development status
+## Build the submission ZIP
 
-See [PROJECT_STATUS.md](https://github.com/LeonP500/Software_Engineer_Project/blob/work/adham-quality-audit/PROJECT_STATUS.md) in the project repository. There, on the computer with the original final run, `python scripts/build_submission_zip.py --check` lists what is still missing for the submission. It does not work inside the extracted ZIP.
+```bash
+python scripts/build_submission_zip.py --check
+```
+
+This lists what is missing or wrong for the submission. Without `--check`, the script builds the ZIP and prints the SHA-256 of the report, the slides and the ZIP. It stops if `scripts/verify_results.py` does not pass, or if a project file is not committed in Git or was changed. It works only in the project repository, on the computer with the original final run, and not inside the extracted ZIP.

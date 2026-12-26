@@ -263,13 +263,13 @@ def idea_slide(deck, n):
     step(4.9, 1.75, 3.9, "מודל השפה", "כמה תחנות בכל מחוז?", BLUE, english=False)
     step(.75, 3.95, 3.9, "GuidedGreedy", "אילו מקומות בדיוק?", GREEN)
     step(7.6, 3.95, 3.3, "משוב", "מה השתנה?", AMBER, english=False)
-    box(slide, .75, 1.75, 2.95, 1.05, "10 עצות במילים", fill=PALE, size=22)
+    box(slide, .75, 1.75, 2.95, 1.05, ["אצלנו:", "10 עצות במילים"], fill=PALE, size=22)
     arrow(slide, 9.75, 2.5, 8.8, 2.5)
     arrow(slide, 3.7, 2.27, 4.9, 2.27)
     arrow(slide, 5.6, 3.25, 4.1, 3.95)
     arrow(slide, 4.65, 4.7, 7.6, 4.7)
     arrow(slide, 8.9, 3.95, 7.9, 3.25)
-    label(slide, 4.85, 4.75, 2.6, .5, "5 סבבים", size=22, bold=True, ink=NAVY, align=CENTER)
+    label(slide, 4.85, 4.75, 2.6, .5, "אצלנו: 5 סבבים", size=22, bold=True, ink=NAVY, align=CENTER)
     box(slide, .75, 5.85, 11.85, .85, "α ו־β קובעים רצפה לכיסוי. אין הבטחה לגבי העצות", fill=NAVY, size=BODY, ink=WHITE, bold=True)
 
 
@@ -400,8 +400,8 @@ def graph_slide(deck, n):
         if n["points"][name]["share_sd"] > .005:
             error_bars(series, "x", n["points"][name]["share_sd"])
             error_bars(series, "y", n["points"][name]["score_sd"])
-    label(slide, 1.2, 6.3, 11.4, .5, "15 תחנות, 15 ק״מ. LEG: ממוצע של 10 הרצות וסטיית תקן. הצירים לא מתחילים מאפס",
-          size=SMALL, ink=MUTED)
+    label(slide, 1.2, 6.25, 11.4, .85, ["15 תחנות, 15 ק״מ. LEG: ממוצע של 10 הרצות וסטיית תקן. הצירים לא מתחילים מאפס",
+                                        "לשתי הנקודות של LEG יש α שונה, לכן הן לא משוות בין סוגי המשוב"], size=SMALL, ink=MUTED)
 
 
 def surprise_slide(deck, n):
@@ -428,7 +428,7 @@ def closing_slide(deck, n):
         box(slide, x, 1.6, 5.75, .8, head, fill=ink, size=28, bold=True, ink=WHITE)
         for k, text in enumerate(lines):
             box(slide, x, 2.6 + 1.25*k, 5.75, 1.1, text, size=BODY)
-    label(slide, .75, 6.3, 11.85, .5, "LEG כאן הוא LEG-Verbal עם α = 0.5. רק אותו בדקנו עם 10 ו־20 תחנות", size=SMALL, ink=MUTED)
+    label(slide, .75, 6.3, 11.85, .5, "הכול ברדיוס 15 ק״מ. LEG כאן הוא LEG-Verbal עם α = 0.5, ורק אותו בדקנו עם 10 ו־20 תחנות", size=SMALL, ink=MUTED)
 
 
 SLIDES = [title_slide, problem_slide, idea_slide, model_slide, program_slide, example_slide, graph_slide, surprise_slide,

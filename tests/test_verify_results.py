@@ -86,13 +86,16 @@ def fake(tmp_path_factory):
         store.create(out["output_dir"]/"figure_data.json", store.canonical(figure_data(out)))
     for path in out["output_dir"].iterdir():
         shutil.copy(path, root/"final/results")
+    for name in (n for n in check.FINAL["files"] if not (root/"final/results"/n).exists()):
+        (root/"final/results"/name).write_bytes(b"\x89PNG\r\n\x1a\n invented" if name.endswith("png") else b"<p>\nInvented map\n</p>\n")
+    files = {p.name: store.sha(p.read_bytes()) for p in (root/"final/results").iterdir()}
     for name in store.code_identity():
         (root/name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT/name, root/name)
     counts = dict(runs=106, requests=len(provider.requests), replies=len(provider.requests)-1, valid_leg=90, failed_leg=1,
                   plans=645, table_rows=144)  # The failed run is in two table groups.
     return root, check.FINAL | dict(run=out["run_dir"].name, manifest_sha=None, journal_sha=None, data_sha=data_sha,
-                                    counts=counts)
+                                    counts=counts, files=files)
 
 
 @pytest.fixture
@@ -132,7 +135,7 @@ def test_valid_run_passes_and_nothing_is_written(fake):
     before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
     code, text = result(root, final)
     assert code == 0, text
-    assert "ALL 12 CHECKS PASSED" in text and "FAIL" not in text and "MISSING" not in text
+    assert "ALL 13 CHECKS PASSED" in text and "all 11 files" in text and "FAIL" not in text and "MISSING" not in text
     assert "645 plans" in text and "90 valid and 1 failed LEG runs, 1 replacements" in text
     assert "1 server errors were repeated" in text and "solving the ILPs again" in text
     assert {p: p.read_bytes() for p in root.rglob("*") if p.is_file()} == before
@@ -140,7 +143,8 @@ def test_valid_run_passes_and_nothing_is_written(fake):
 
 def test_windows_line_endings_pass(copy):
     root, final = copy
-    for path in [root/check.DATA, root/check.ADVICE, *(root/"src").rglob("*.py"), *(root/"final/results").iterdir()]:
+    for path in [root/check.DATA, root/check.ADVICE, *(root/"src").rglob("*.py"),
+                 *(p for p in (root/"final/results").iterdir() if p.suffix != ".png")]:
         path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
     code, text = result(root, final)
     assert code == 0, text
@@ -255,6 +259,45 @@ def changed_figure(root, final):
     path.write_text(json.dumps(data))
 
 
+def changed_setting(root, final):
+    """A field that the comparison with the raw run does not read."""
+    path = root/"final/results/experiment_config.json"
+    data = json.loads(path.read_bytes())
+    data["nominal_requests"] = 13
+    path.write_text(json.dumps(data))
+
+
+def repeated_column(root, final):
+    """The usual reader keeps the last of two columns with one name, so the wrong first one would be hidden."""
+    path = root/"final/results/experiment_summary.csv"
+    head, *lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join(["coverage_mean," + head, *("1," + line for line in lines)]) + "\n", encoding="utf-8")
+
+
+def damaged_picture(root, final):
+    path = root/"final/results/fig1_verbal_vs_quantitative.png"
+    path.write_bytes(path.read_bytes()[:-1])
+
+
+def changed_map(root, final):
+    swap(root/"final/results/israel_allocation_map.html", b"</p>", b"<!-- changed --></p>")
+
+
+def extra_file(root, final):
+    (root/"final/results/notes.txt").write_text("extra")
+
+
+def missing_picture(root, final):
+    (root/"final/results/fig4_maps.png").unlink()
+
+
+def symbolic_link(root, final):
+    """The content is right, but it is not in the folder."""
+    path = root/"final/results/fig2_alpha_tradeoff.png"
+    path.rename(root/"moved.png")
+    path.symlink_to(root/"moved.png")
+
+
 @pytest.mark.parametrize("damage, message", [
     (changed_data, "Data and advice: data/frozen"),
     (changed_advice, "Data and advice: data/advice"),
@@ -276,6 +319,16 @@ def changed_figure(root, final):
     (in_table("experiment_summary.csv", "coverage_std", more), "Summary table"),
     (in_table("experiment_iterations.csv", "equity_gini", more), "Iteration table"),
     (changed_figure, "Figure data"),
+    # Small numbers: found by the recalculation. The real numbers are larger, and there the fingerprint finds it.
+    (in_table("experiment_runs_raw.csv", "coverage", lambda x: f"{float(x)+.005:.3f}"), "experiment_runs_raw.csv"),
+    (in_table("experiment_runs_raw.csv", "record_check_sec", more), "experiment_runs_raw.csv: differs"),
+    (changed_setting, "experiment_config.json: differs"),
+    (repeated_column, "experiment_summary.csv: differs"),
+    (damaged_picture, "fig1_verbal_vs_quantitative.png: differs"),
+    (changed_map, "israel_allocation_map.html: differs"),
+    (extra_file, "unexpected: notes.txt"),
+    (missing_picture, "unexpected: fig4_maps.png"),
+    (symbolic_link, "fig2_alpha_tradeoff.png: is a symbolic link"),
 ], ids=lambda x: getattr(x, "__name__", None))
 def test_one_change_is_found(copy, damage, message):
     root, final = copy

@@ -56,7 +56,7 @@ The text in the PDF is stored as glyph numbers, so the scan for ID numbers used 
 
 ## What blocks the final ZIP
 
-The builder reports one missing file: `final/report.pdf`. It can be written only when both students have replaced the five `[TO CONFIRM]` markers. Outside the builder, the human review of report, slides and code is open.
+The builder reports one missing file: `final/report.pdf`. It can be written only when both students have replaced all `[TO CONFIRM]` markers, six since the third trial. Outside the builder, the human review of report, slides and code is open.
 
 ## All files
 

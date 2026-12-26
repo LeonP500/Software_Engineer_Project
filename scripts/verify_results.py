@@ -5,6 +5,7 @@
 
 It needs only Python (3.9 or newer) without packages. It does not use the project code in src/.
 All measures are calculated again with separate code, partly with other formulas.
+At the end, all 11 files in final/results/ must be the reviewed ones: their SHA-256 values are fixed below.
 Exit code 0: everything passed. 1: a check failed. 2: the raw run is missing, so nothing is confirmed.
 """
 
@@ -30,7 +31,7 @@ NOT_CHECKED = """Not checked here:
   - solving the ILPs again (only their saved certificates and objective values are checked)
   - choosing the sites again with Greedy and GuidedGreedy
   - the prompt texts (the run keeps only their digests)
-  - the pictures and the interactive map (their numbers in figure_data.json are checked)
+  - drawing the pictures and the map again (only that the files are the reviewed ones)
   - the private authorization record, which is not in the ZIP
   - Google's own count of our requests"""
 
@@ -51,7 +52,21 @@ FINAL = dict(
         ("exp2_alpha", (0, 2, 3, 4, (("Greedy",), 15., 15))),
         ("exp3_budget", ((BASELINES, 15., 10), 5, (BASELINES, 15., 15), 3, (BASELINES, 15., 20), 6)),
         ("exp4_radius", ((BASELINES, 8., 15), 7, (BASELINES, 15., 15), 3, (BASELINES, 25., 15), 8))),
-    counts=dict(runs=107, requests=891, replies=856, valid_leg=90, failed_leg=2, plans=645, table_rows=144))
+    counts=dict(runs=107, requests=891, replies=856, valid_leg=90, failed_leg=2, plans=645, table_rows=144),
+    # SHA-256 of the files in final/results/ at commit f4acd71, which was checked separately (S8_AUDIT_CORRECTIONS.md).
+    # Never fill these in from the folder that is being checked. New results need a new review first.
+    files={
+        "experiment_config.json": "2dc19c87e2e8de7004ad2630a12c68ded9aa35b9866a4ca39594ec872a3e6490",
+        "experiment_iterations.csv": "13c29c679a30fc9e0b25f55491a01ec0bd2c2ff99ecfc0816e58e213f7f02b88",
+        "experiment_runs_raw.csv": "b36df65759107bb2e2a29ad1067f56235a10645ed0fab4b092c86115b2e3ba42",
+        "experiment_summary.csv": "431dc1060fcb95f7e44bca4d2790263fbe678aa54c70867d62ffe337386f9ef9",
+        "fig1_verbal_vs_quantitative.png": "49a9933a8532d70d7ed0d0a4bdcce0e75380d1dc7ef208c1492a9f17af3592c0",
+        "fig2_alpha_tradeoff.png": "30c53295043aa11f3d43b8f4a2e29bfec70c271598e0362925263d02430add6f",
+        "fig3_budget_and_radius_comparison.png": "9d6e4470ca53e3a0807483735329e07bc580f36205f7c72b65b94902b518145d",
+        "fig4_maps.png": "79ab8dfc988cdf40451c965abf888afd9613f46a64822a088aa0f39ea2d815da",
+        "fig4_spatial_and_district_comparison.png": "f04344365e1b0cf4501a0345c3dcb89f82a24cd887c151003d8ee57145ab7cc1",
+        "figure_data.json": "42cd1f2dc219359aefe4c4821542babb14e52370db37df3e1eca838f045ab7e4",
+        "israel_allocation_map.html": "6607d54929efe5a855b5ca77d56ecdc8405c0f6ea76549957c0dd9830689aeeb",})
 
 
 class Problem(Exception):
@@ -634,6 +649,19 @@ class Check:
         return f"{points} graph points and {len(maps)} maps equal the raw run"
 
 
+    def published_files(self):
+        """The folder holds exactly the reviewed files. This also finds what the comparisons above do not read."""
+        require(not self.results.is_symlink(), "final/results is a symbolic link")
+        found, expected = {p.name: p for p in self.results.iterdir()}, self.final["files"]
+        wrong = sorted(set(found) ^ set(expected))
+        require(not wrong, f"final/results: missing or unexpected: {', '.join(wrong)}")
+        for name, path in found.items():
+            require(not path.is_symlink(), f"{name}: is a symbolic link")
+            value = sha(path.read_bytes()) if path.suffix == ".png" else text_sha(path)
+            require(value == expected[name], f"{name}: differs from the reviewed file")
+        return f"all {len(found)} files in final/results/ are the reviewed ones"
+
+
 def verify(root=ROOT, run=None, final=FINAL, say=print):
     """Run all checks. Later checks use the results of earlier ones, so the first failure ends the run."""
     check = Check(root, run or root/"runs/live"/final["run"], final)
@@ -641,7 +669,7 @@ def verify(root=ROOT, run=None, final=FINAL, say=print):
              ("Runs", check.order), ("Requests and replies", check.replies), ("Plans", check.plans),
              ("Guarantee", check.bound), ("Raw table", check.raw_table), ("Summary table", check.summary_table),
              ("Iteration table", check.iteration_table), ("Settings file", check.settings),
-             ("Figure data", check.figure_numbers)]
+             ("Figure data", check.figure_numbers), ("Published files", check.published_files)]
     for number, (title, step) in enumerate(steps):
         try:
             details = step()
