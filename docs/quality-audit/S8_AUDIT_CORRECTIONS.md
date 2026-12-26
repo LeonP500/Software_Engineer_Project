@@ -1,0 +1,67 @@
+# S8 · Corrections after the final audit · 26 December 2026
+
+Done offline by Claude Code (Claude Opus 5.6) at Adham's request. The audit looked at commit `62a8921`. ChatGPT, Codex B and the chat supervisor (Claude) made its checks. **These are AI checks, not human reviews.** No other tool or person has reviewed the corrections below yet. No model request was sent, and no protected file, dataset or result was changed.
+
+## Findings
+
+| Finding | Result | Evidence | What remains |
+|---|---|---|---|
+| F01 Two-station limit | Corrected in report 2.4. The limit applies to the model's district proposal, not to exact sites | `repair_district_allocation` in `src/solvers/llm_client.py`. The portable check counts 22 of 450 rounds with three changed sites | Human review |
+| F02 Feedback at different α values | Slide 7 keeps its chart. The notes compare feedback only at α = 0 and name the two other differences | `experiment_summary.csv`. The slide builder now stops if the numbers do not support the comparison | Rehearsal |
+| F03 Scope of results | Report 3.6, 4.5 and 4.6, slide 9, its notes, the questions and the handoff now say LEG-Verbal with α = 0.5. "No clear effect" is now "no steady trend across the α values we tested" | Schedule in `src/experiment_protocol.py` | Human review |
+| F04 Advice weights | Report 2.2: equal per sentence, so 30%, 30%, 20% and 20% per role. Called our simple choice | `data/advice/expert_advice_v2.json` | Leon confirms the reasons |
+| F05 Uneven left-out data | Added to report 3.6 and 4.6 and to question 4 | `district_totals.csv`: 93,448 of 137,394 people (68%), 5.6% of the South | None in the text |
+| F06 Running time, request limit | Report 3.4 and 2.4 corrected | `_execute` in `src/experiments.py` times client setup, saving evidence and waiting, and subtracts validation. Data is loaded before | None in the text |
+| F07 Portable check | Added [verify_results.py](../../scripts/verify_results.py) and 25 tests | Passed on the real run, see below | Test on macOS and on a third person's computer |
+| F08 Human review | Not done here. All five `[TO CONFIRM]` markers are kept | [report_draft.md](../report_draft.md) | Both students |
+| F09 Privacy and data permission | Privacy: joint decision pending. Data permission: recorded below, **UNVERIFIED** for the age table | Section "Data permission" | Both students |
+| F10 Final report | Not built, on purpose. Draft: 10 pages, 1/3/4/2, 11 pt | [report_draft.pdf](../report_draft.pdf) | Replace the markers, then build |
+| F11 Final ZIP and packaging | The ZIP builder refuses a renamed draft, a report built from an older text, and open markers in the report or slides. README and the paper link are corrected. A new trial ZIP passed | 8 tests in `tests/test_submission_zip.py`, [trial record](S7_TRIAL_ZIP.md) | Final ZIP |
+| F12 AI Studio count, rehearsal, Moodle | Not possible here | None | Both students |
+
+## The portable check
+
+`python scripts/verify_results.py` needs only the Python standard library. It has no network code, imports nothing from `src/` and writes nothing. It stops with exit code 1 at the first failed check and with 2 if the raw run is missing.
+
+- **Files:** hashes of data, advice, manifest, journal and the 17 program files in the run manifest. The journal hash chain, 107 claims and 107 receipts.
+- **Runs:** 107 runs in the planned order, 90 valid and 2 failed LEG runs, both replacements, and every seed.
+- **Requests:** 891 requests, 856 reply digests, 35 repeated server errors, and that each proposal is the one in the reply.
+- **Plans:** for 645 plans, the sites, district counts, coverage, advice score and Gini. It uses other formulas for distance and Gini than the project. The two-station limit in 450 rounds and the guarantee in 90 runs.
+- **Published results:** every column of the raw, summary and iteration tables, except two columns about the replay itself, plus `figure_data.json`. That includes 322 means and sample standard deviations. Numbers may differ by at most 1e-9 because of rounding.
+- **Text files:** Windows line endings are accepted in the data, advice and program files, because Git can change them.
+
+**Not checked:** solving the ILPs again, choosing the sites again with Greedy and GuidedGreedy, the prompt texts, the pictures, the private authorization record, and Google's own request count. The check was written with AI, like the program, so it is not a human review.
+
+It is longer than the target of 300 lines (about 670). Shortening it would have removed checks.
+
+| System | Result |
+|---|---|
+| Ubuntu 24.04 under WSL, Python 3.12.3, repository and extracted ZIP, folder with a space, no network | PASS |
+| Windows 11, Python 3.12.14, repository and extracted ZIP, folder with a space | PASS |
+| macOS, other Python versions | NOT RUN |
+
+**Tests.** They use a small invented run with 35 localities, made by the real program with a fake network. One valid case passes. Each of 20 single changes is found, for example changed data, a broken journal, a missing receipt, a wrong seed and a changed summary.
+
+## Data permission
+
+Read on 26 December 2026. This is not legal advice.
+
+| Source | What we found |
+|---|---|
+| [Terms of data.gov.il](https://data.gov.il/he/terms-of-use), updated 30 August 2025 | Read in full. The general license allows copying, sharing and derived works, also commercially, if the source is named. The data must not be shown in a misleading way. If a dataset has its own license, that one comes first. The terms that count are those on the day the data was taken. |
+| [Page of the age table](https://data.gov.il/dataset/residents_in_israel_by_communities_and_age_groups) | **UNVERIFIED.** This address shows "page not found". The [newer address](https://data.gov.il/he/datasets/population_and_immigration_authority/residents_in_israel_by_communities_and_age_groups) did not load its content. |
+| [Official metadata of the age table](https://data.gov.il/api/3/action/package_show?id=residents_in_israel_by_communities_and_age_groups) | The license fields are empty and `isopen` is false. So the metadata names no license of its own, but this does not prove that none exists. |
+| [Metadata of the list of localities](https://data.gov.il/api/3/action/package_show?id=citiesandsettelments) | Recorded on 24 December 2026 in `source_manifest.json`: `other-open`. |
+| [CBS license](https://www.cbs.gov.il/en/Pages/Enduser-license.aspx), version 2.1 | Copying and sharing are allowed with a citation in a given form. Report source 4 follows it. The CBS files in the project are unchanged. |
+
+**Conclusion.** The general license supports sharing the age table with its source named. We could not open the table's own page, and the day of the original download is unknown. So the permission stays **UNVERIFIED**, and the students decide. The frozen manifests were not edited.
+
+## Checks
+
+| Check | Result |
+|---|---|
+| Full test suite in the repository | PASS, 275 of 275 (242 before, 25 for the portable check, 8 for the ZIP builder) |
+| Strict replay in the repository and in the extracted ZIP | PASS. Summary, iterations and figure data are identical to `final/results/` |
+| 17 protected files against the run manifest | PASS |
+| Report draft | All 10 pages viewed |
+| Slides | All 9 viewed as rendered by PowerPoint |

@@ -9,10 +9,10 @@ The program chooses where to place emergency medical stations in Israel, as if n
 In our experiment:
 
 - **15 stations, 15 km:** LEG-Verbal (α = 0.5) had an average advice score of 0.956, and Greedy had 0.892. LEG covered 94.15% of residents, and Greedy 95.12%. Exact-ILP covered 95.97% with a score of 0.905.
-- **10 stations:** LEG-Verbal was worse than Exact-ILP on both goals.
-- **α** had no clear effect. The coverage guarantee held in all 90 LEG runs.
+- **10 stations:** LEG-Verbal (α = 0.5) was worse than Exact-ILP on both goals. Only this version was tested with 10 and 20 stations and other radii.
+- **α:** we saw no steady trend across the values we tested. The coverage guarantee held in all 90 LEG runs.
 
-The advice is our own scenario, not official policy. We tested one country, one model and one set of advice.
+The advice is our own scenario, not official policy. We tested one country, one model and one set of advice. The data leaves out 5.6% of the South's registered residents.
 
 ## What was wrong in the first version, and what changed
 
@@ -31,13 +31,13 @@ Details: [baseline audit](quality-audit/BASELINE_AUDIT.md). The old `results/`, 
 | Decision | Reason |
 |---|---|
 | $0 budget | Set by Adham. Paying for more requests was considered and rejected |
-| One account, one model (`gemini-3.5-flash-lite`) | All runs use the same conditions. Splitting the run over two accounts was considered and rejected because of [Google's API terms](https://developers.google.com/terms), section 2(d): users must not try to get around API limits |
-| 450 requests a day | The free limit was 500 a day, so the run took two days |
+| One account, one model (`gemini-3.5-flash-lite`) | Same conditions for all runs. Two accounts were rejected because of [Google's API terms](https://developers.google.com/terms), section 2(d): users must not try to get around API limits |
+| 450 requests a day | Our account showed a free limit of 500 a day, so the run took two days |
 | A saved seed per run | The lecturer asks for saved seeds. A seed does not guarantee the same reply |
 | Up to 6 tries per request | A short server error should not end a run. This solved all 35 server errors |
 | Up to 3 replacements | Per setting, only for failed runs, never because of a score. Two were needed |
 | All model replies saved | Results can be checked and rebuilt without new requests |
-| Run order | Run 1 of every setting, then run 2, so a change between days affects all alike |
+| Run order | Run 1 of every setting, then run 2. A change between days affects all alike |
 
 Details: [decisions](quality-audit/S5B_DECISIONS.md) and [protocol](quality-audit/S5B_PROTOCOL.md).
 
@@ -51,7 +51,7 @@ From the [update log](../PROJECT_STATUS.md#update-log). The chat supervisor sugg
 | Audit, new data, algorithms, checks (S0–S5A) | Codex and ChatGPT |
 | Protocol approval, pilot and final run | Adham |
 | Protocol code, figures, report, slides, README, ZIP | Claude Code |
-| Reviews of code, pilot, raw run, report and slides | Chat supervisor (Claude), so not a human check |
+| Reviews of code, pilot, raw run, report and slides | Chat supervisor (Claude), ChatGPT and Codex B. AI checks, not human ones |
 | 242 tests and small example at `6ff97b4` | Adham. Not a code review |
 
 **No human code review has been done yet. Leon has not yet reviewed the changes.**
@@ -72,7 +72,7 @@ The owners are a proposal. Steps 1 to 6 should be ready by **2 January 2027**, o
 
 Presentations are on **7 and 10 January 2027**. Our day is not confirmed.
 
-**Trial ZIP:** built and tested at commit `3c5ee01`, see [S7_TRIAL_ZIP.md](quality-audit/S7_TRIAL_ZIP.md). Only `final/report.pdf` is still missing. It waits for the students to replace the `[TO CONFIRM]` markers.
+**Final audit:** findings F01 to F12 and what is open are in [S8_AUDIT_CORRECTIONS.md](quality-audit/S8_AUDIT_CORRECTIONS.md). **Trial ZIP:** tested at commit `64351af`, see [S7_TRIAL_ZIP.md](quality-audit/S7_TRIAL_ZIP.md). Only `final/report.pdf` is missing.
 
 ## How to check it
 
@@ -82,25 +82,26 @@ cd Software_Engineer_Project
 git switch work/adham-quality-audit
 python3.12 -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m pytest -q                  # 242 passed
+python -m pytest -q                  # 275 passed
 python scripts/run_toy_example.py    # gains 10, 4, 3
 ```
 
-**Replay** needs the raw run, which is not on GitHub. Get `leg-final-run.tar.gz` from Adham privately, compare its SHA-256 and extract it:
+**The two checks of the results** need the raw run, which is not on GitHub. Get `leg-final-run.tar.gz` from Adham privately, compare its SHA-256 and extract it:
 
 ```bash
 sha256sum leg-final-run.tar.gz    # d044bbc8854fe7bf2a5d2db9e8d07a3dfdbc9f7463690af61d6f9e8a17ebfa1f
 mkdir -p runs/live && tar xzf leg-final-run.tar.gz -C runs/live
+python scripts/verify_results.py    # ALL 12 CHECKS PASSED, also on Windows
 python scripts/run_experiments.py --mode replay --source runs/live/2a9697594dc747149f4f0c36a9dd9e68
 ```
 
-On another computer, replay can stop with `Mismatched run identity`. The [README](../README.md) shows how to redraw the figures without it.
+The first check is portable. The replay is strict and can stop on another computer. The [README](../README.md) explains both.
 
 ## What must not change
 
 - `src/`, except `src/visualization.py`. Also `scripts/run_experiments.py`, `data/` and `final/results/`. Changes to the run code or data block the replay.
 - The branch `main` and the old `results/`. Never put `runs/`, keys or ID numbers on GitHub.
-- No new live requests. The final run is finished, and nobody has approved another one. The note about blocked experiments in `CLAUDE.md` is older.
+- No new live requests. The final run is finished, and nobody has approved another one.
 
 ## Where things are
 

@@ -2,7 +2,24 @@
 
 **This is a trial, not the submission.** Performed offline by Claude Code (Claude Opus 5.6) at Adham's request. Human review is pending. The ZIP was built outside the repository with the real builder functions. Only `final/report.pdf` was replaced by the draft report, which still has five `[TO CONFIRM]` markers.
 
-## Result
+## Second trial, after the audit corrections
+
+Built from commit `64351af` in the same way, 316 files, 5.3 MB, SHA-256 `6b29ad7b37c60fbb58e7ee360620ae3d958da2b932e32a9b4339b4549f761d18`. It adds `scripts/verify_results.py`, `tests/test_verify_results.py` and `tests/test_submission_zip.py`. The check was done in a clean folder with a space in its name, with the separately installed environment and without network.
+
+| Check | Result |
+|---|---|
+| Full test suite | PASS, 275 of 275 |
+| Small example | PASS, gains 10, 4 and 3 |
+| Portable check, WSL | PASS, 12 of 12 checks |
+| Portable check, Windows 11 with Python 3.12.14 | PASS, 12 of 12 checks, and no file changed. Without the raw run it reports `MISSING` and exit code 2 |
+| Strict replay | PASS. Summary, iterations and figure data are identical to `final/results/` |
+| Keys, `.env` files, personal paths | None found by the builder |
+| Redraw, best advice score, scripted run, live dry run, slides | PASS. The dry run sent nothing |
+| macOS | NOT RUN |
+
+The builder still reports one missing file: `final/report.pdf`. The rest of this page describes the first trial.
+
+## First trial, at commit `3c5ee01`
 
 | Check | Result |
 |---|---|
@@ -14,7 +31,7 @@
 | Replay from the extracted folder, without network | PASS. Summary, iterations and figure data are identical to `final/results/`. Same computer and operating system. |
 | Commands that work only in the repository | `build_report.py` and `build_submission_zip.py --check`. The README says so. |
 | Keys, `.env` files, personal paths | None found, also inside nested ZIP files and the slides |
-| ID numbers | None found. The builder replaces them in the two old scripts. Other 9-digit numbers are parts of hashes, map scales, font tables or invented test values. |
+| ID numbers | None found. Other 9-digit numbers are parts of hashes, map scales, font tables or invented test values. |
 | Live requests | NOT RUN, on purpose |
 | Another computer or operating system | NOT RUN |
 
