@@ -119,7 +119,7 @@ To start the run, use the same command with `--authorize-live` instead of `--dry
 
 | Place | Content |
 |---|---|
-| `final/report.pdf` | Report **[AFTER RUN]** |
+| `final/report.pdf` | The report in English, 10 pages |
 | `final/presentation.pptx` | Hebrew slides with speaker notes |
 | `final/results/` | Tables, settings, five figures and an interactive map of the final run |
 | `runs/live/2a9697594dc747149f4f0c36a9dd9e68/` | Evidence of the final run: every request, model reply, seed and plan. Only in the ZIP |
@@ -152,8 +152,8 @@ python scripts/build_report.py
 python scripts/build_presentation.py
 ```
 
-The first command writes `docs/report_draft.pdf` from `docs/report_draft.md`. With `--final` it writes `final/report.pdf`, but only when no `[TO CONFIRM]` is left in the draft. The second command writes `final/presentation.pptx` with the numbers from `final/results/`. It replaces the file, so save changes made in PowerPoint under another name. The draft and its PDF are in the repository, not in the submission ZIP.
+The first command works only in the project repository, because the text of the report, `docs/report_draft.md`, is not in the submission ZIP. It writes `docs/report_draft.pdf`. With `--final` it writes `final/report.pdf`, but only when no `[TO CONFIRM]` is left in the text. Until then the repository has only the draft. The second command writes `final/presentation.pptx` with the numbers from `final/results/`. It replaces the file, so save changes made in PowerPoint under another name.
 
 ## Development status
 
-See [PROJECT_STATUS.md](https://github.com/LeonP500/Software_Engineer_Project/blob/work/adham-quality-audit/PROJECT_STATUS.md) in the project repository. `python scripts/build_submission_zip.py --check` lists what is still missing for the submission.
+See [PROJECT_STATUS.md](https://github.com/LeonP500/Software_Engineer_Project/blob/work/adham-quality-audit/PROJECT_STATUS.md) in the project repository. There, on the computer with the original final run, `python scripts/build_submission_zip.py --check` lists what is still missing for the submission. It does not work inside the extracted ZIP.

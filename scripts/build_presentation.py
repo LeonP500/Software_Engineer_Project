@@ -235,7 +235,7 @@ def title_slide(deck, n):
     number._element.getparent().remove(number._element)
     label(slide, 1.2, 2.65, 10.93, 1.1, "איפה למקם תחנות חירום רפואיות?", size=36, align=CENTER)
     box(slide, 5.42, 3.95, 2.5, .06, fill=BLUE, kind=MSO_SHAPE.RECTANGLE)
-    label(slide, 1.2, 4.2, 10.93, .7, "ליאון פסטרנק   |   אדהם חמודי", size=28, bold=True, align=CENTER)
+    label(slide, 1.2, 4.2, 10.93, .7, "ליאון פסטרנק   |   אדהם חמודה", size=28, bold=True, align=CENTER)
     label(slide, 1.2, 5.0, 10.93, .6, "הנדסת תוכנה, סמסטר א׳ תשפ״ז", size=BODY, ink=MUTED, align=CENTER)
     label(slide, 1.2, 5.75, 10.93, .6, "לפי המאמר של Trabelsi et al., AAMAS 2026", size=SMALL, ink=MUTED, align=CENTER)
 

@@ -106,7 +106,7 @@ def add_header(slide, title_text: str, subtitle_tag: str, page_num: int) -> None
     p_ft = ft.text_frame.paragraphs[0]
     set_rtl(p_ft, PP_ALIGN.RIGHT)
     r_ft = p_ft.add_run()
-    r_ft.text = f"LEG-Israel | הנדסת תוכנה 7030910 | ליאון פסטרנק ואדהם חמודי   •   שקף {page_num} / 10"
+    r_ft.text = f"LEG-Israel | הנדסת תוכנה 7030910 | ליאון פסטרנק ואדהם חמודה   •   שקף {page_num} / 10"
     r_ft.font.name = FONT_HE
     r_ft.font.size = Pt(9.5)
     r_ft.font.color.rgb = TEXT_MUTED

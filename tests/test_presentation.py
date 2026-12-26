@@ -54,6 +54,8 @@ def test_hebrew_runs_right_to_left_and_english_is_marked(deck):
 
 def test_notes_fit_eight_minutes_and_hold_no_id_numbers(deck):
     texts = [slide.notes_slide.notes_text_frame.text for slide in deck.slides]
+    cover = " ".join(p.text for _, p in paragraphs(deck.slides[0]))
+    assert "ליאון פסטרנק" in cover and "אדהם חמודה" in cover
     assert sum(slides.SECONDS[:4]) == sum(slides.SECONDS[4:]) == 240
     assert all(s.width > 0 and s.height > 0 for slide in deck.slides for s in list(slide.notes_slide.placeholders)[:2])
     assert [t.split(",")[0] for t in texts] == ["ליאון"]*4 + ["אדהם"]*5
