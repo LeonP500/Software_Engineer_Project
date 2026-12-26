@@ -11,6 +11,7 @@ The list "Claims we could not verify" in the draft is never printed.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 from pathlib import Path
 
@@ -304,6 +305,8 @@ def build(draft, output, final=False):
     if lost := missing_characters(blocks):
         raise SystemExit(f"ERROR: the font has no glyph for {lost}. No PDF was written.")
     pdf = Report(draft.parent, final)
+    # The ZIP builder reads this mark. It refuses a draft, and a final PDF made from an older text.
+    pdf.set_keywords(f"{'Final report' if final else 'Draft'}, text {hashlib.sha256(text.encode()).hexdigest()}")
     pdf.compose(blocks)
     pages = pdf.pages_of
     if set(pages) != set(LIMITS):

@@ -26,6 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "LEG_Israel_Submission_Leon_Adham"
 MARKER = "[AFTER RUN]"  # README text that still waits for the final results.
+OPEN = "[TO CONFIRM"  # The students still have to confirm something.
+REPORT_TEXT = "docs/report_draft.md"
 
 FILES = [
     "README.md", "requirements.txt", "pytest.ini", "docs/component_diagram.png",
@@ -135,6 +137,23 @@ def stale_results(folder, export, run_name):
     return problems
 
 
+def open_points(rel, data):
+    """Reasons why the report or the slides are not finished. A renamed draft is found here."""
+    if rel.endswith(".pptx"):
+        with zipfile.ZipFile(io.BytesIO(data)) as deck:
+            texts = [deck.read(name).decode() for name in deck.namelist() if re.match(r"ppt/(slides|notesSlides)/[^/]*xml$", name)]
+        found = sum(re.sub("<[^>]+>", "", text).count(OPEN) for text in texts)
+        return [f"{rel}: {found} open {OPEN}] markers"] if found else []
+    source = ROOT/REPORT_TEXT
+    if not source.is_file():
+        return [f"{rel}: cannot be checked without {REPORT_TEXT}"]
+    text = source.read_text(encoding="utf-8")
+    problems = [f"{rel}: its text still has {text.count(OPEN)} open {OPEN}] markers"] if OPEN in text else []
+    if f"Final report, text {hashlib.sha256(text.encode()).hexdigest()}".encode() not in data:
+        problems.append(f"{rel}: a draft, or not built from the current text. Use scripts/build_report.py --final")
+    return problems
+
+
 def final_files(chosen):
     found, missing = run_files(chosen)
     for rel, (start, old) in DOCUMENTS.items():
@@ -145,6 +164,8 @@ def final_files(chosen):
             missing.append(f"{rel}: wrong file format")
         elif (ROOT/old).is_file() and path.read_bytes() == (ROOT/old).read_bytes():
             missing.append(f"{rel}: this is the old file {old}")
+        elif problems := open_points(rel, path.read_bytes()):
+            missing += problems
         else:
             found[rel] = path
     readme = ROOT/"README.md"
