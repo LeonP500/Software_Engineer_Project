@@ -1,6 +1,6 @@
 # S2 · Algorithms and mathematical verification
 
-**Scope.** Static, single-round, greenfield placement. Reference is the repository copy of [Trabelsi et al., AAMAS 2026](../../AIFQ1928.pdf), PDF pages 3–8, §§3.1–4.2, Fig. 4 and §§5.1–5.4. The [S1 release](S1_FROZEN.md) defines the eligible Israeli locality set. S2 changes no data, stored results, checkpoints, report or slides. The active loader default still points to the historical CSV.
+**Scope.** Static, single-round, greenfield placement. Reference is [Trabelsi et al., AAMAS 2026](https://doi.org/10.65109/AIFQ1928), PDF pages 3–8, §§3.1–4.2, Fig. 4 and §§5.1–5.4. The [S1 release](S1_FROZEN.md) defines the eligible Israeli locality set. S2 changes no data, stored results, checkpoints, report or slides. The active loader default still points to the historical CSV.
 
 ## Coverage and Algorithm 2
 

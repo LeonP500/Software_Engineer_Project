@@ -61,7 +61,24 @@ ALL HAND-VERIFIED TOY CHECKS PASSED SUCCESSFULLY!
 python -m pytest -q
 ```
 
-Expected result: `242 passed`, in about one minute. The tests use no internet and no key.
+Expected result: `275 passed`, in about one minute. The tests use no internet and no key.
+
+## Check the saved results
+
+```bash
+python scripts/verify_results.py
+```
+
+This check works on other computers too, where the strict replay below can stop. It needs only Python, no packages and no internet, and it changes nothing. It does not use the code in `src/`. In a few seconds it checks the raw run and calculates all saved plans again. Then it compares them with the tables and `figure_data.json` in `final/results/`. The output should include these lines:
+
+```text
+PASS  Runs: 107 runs in the planned order: 15 without a model, 90 valid and 2 failed LEG runs, 2 replacements
+PASS  Requests and replies: 891 requests with the planned seeds, 856 saved replies match their digests, 35 server errors were repeated
+PASS  Plans: 645 plans calculated again: sites, districts, coverage, advice score, Gini
+ALL 12 CHECKS PASSED
+```
+
+At the end it lists what it does not check, for example solving the ILPs again. If the raw run is missing, it prints `MISSING` and does not count as passed. We tested it with Python 3.12 on Ubuntu 24.04 under WSL and on Windows 11. It is written to work on macOS too, but we did not test that. On Windows, the command can be `py` instead of `python`. Numbers may differ by at most one billionth because of rounding.
 
 ## Replay the saved experiments offline
 
@@ -72,6 +89,15 @@ python scripts/run_experiments.py --mode replay --source runs/live/2a9697594dc74
 ```
 
 The replay sends no requests. It reads the saved model replies, checks every plan again, and writes new tables, figures and a map to a new folder in `runs/replay/`. The command prints the folder name.
+
+At the end, these two lines are expected:
+
+```text
+All validations passed: False (failures: 2)
+Failed repetitions, all disclosed: 0 technical, 2 model, 0 other
+```
+
+`False` does not mean that the replay failed. Two LEG runs got a malformed model reply, and we keep these failed attempts in the records. Two planned replacement runs took their place, and all 105 plans used in the results pass.
 
 Replay is strict: the code, data, Python and package versions, and operating system must be the same as in the original run. On another computer it can stop with `Mismatched run identity`. The saved results can still be read there, and this command draws the figures again from the saved numbers:
 
@@ -124,6 +150,8 @@ To start the run, use the same command with `--authorize-live` instead of `--dry
 | `final/report.pdf` | The report in English, 10 pages |
 | `final/presentation.pptx` | Hebrew slides with speaker notes |
 | `final/results/` | Tables, settings, five figures and an interactive map of the final run |
+| `final/results/israel_allocation_map.html` | The interactive map. It needs internet for the background map |
+| `final/results/fig4_maps.png` | The map as an image, for use without internet |
 | `runs/live/2a9697594dc747149f4f0c36a9dd9e68/` | Evidence of the final run: every request, model reply, seed and plan. Only in the ZIP |
 | `runs/` | Every new run gets its own folder here |
 
@@ -145,7 +173,7 @@ The `final/` files and the run evidence are included in the submission ZIP. In a
 | `data/raw/`, `data/staging/` | Source files and steps used to build the dataset |
 | `docs/quality-audit/` | Notes on the data ([S1_FROZEN.md](docs/quality-audit/S1_FROZEN.md)) and the algorithms ([S2_ALGORITHMS.md](docs/quality-audit/S2_ALGORITHMS.md)) |
 
-**Data sources:** the population and age register of the Population and Immigration Authority (data.gov.il), and the 2024 locality files of the Central Bureau of Statistics. The date of the population data is unknown, and it is not an official population estimate.
+**Data sources:** the population and age register of the Population and Immigration Authority (data.gov.il), and the 2024 locality files of the Central Bureau of Statistics. The date of the population data is unknown, and it is not an official population estimate. The CBS files are unchanged copies under the [CBS license](https://www.cbs.gov.il/en/Pages/Enduser-license.aspx). The links, resource IDs and access dates are in `data/frozen/s1-2024-v1/source_manifest.json`. `data/raw/geonames_IL.zip` is from GeoNames ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ## Build the report and the slides
 
