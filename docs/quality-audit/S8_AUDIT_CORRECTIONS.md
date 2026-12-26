@@ -1,6 +1,6 @@
 # S8 · Corrections after the final audit · 26 December 2026
 
-Done offline by Claude Code (Claude Opus 5.6) at Adham's request. The audit looked at commit `62a8921`. ChatGPT, Codex B and the chat supervisor (Claude) made its checks. **These are AI checks, not human reviews.** No other tool or person has reviewed the corrections below yet. No model request was sent, and no protected file, dataset or result was changed.
+Done offline by Claude Code (Claude Opus 5.6) at Adham's request. The audit looked at commit `62a8921`. ChatGPT, Codex B and the chat supervisor (Claude) made its checks. **These are AI checks, not human reviews.** The chat supervisor later checked the corrections at commit `aa5a6b9`, see [below](#check-of-the-corrections). No human has reviewed them yet. No model request was sent, and no protected file, dataset or result was changed.
 
 ## Findings
 
@@ -38,9 +38,34 @@ It is longer than the target of 300 lines (about 670). Shortening it would have 
 |---|---|
 | Ubuntu 24.04 under WSL, Python 3.12.3, repository and extracted ZIP, folder with a space, no network | PASS |
 | Windows 11, Python 3.12.14, repository and extracted ZIP, folder with a space | PASS |
-| macOS, other Python versions | NOT RUN |
+| Another Linux system, Python 3.13.18, no network | PASS, checked by the chat supervisor (Claude), as reported by Adham |
+| macOS, Python versions other than 3.12 and 3.13 | NOT RUN |
 
 **Tests.** They use a small invented run with 35 localities, made by the real program with a fake network. One valid case passes. Each of 20 single changes is found, for example changed data, a broken journal, a missing receipt, a wrong seed and a changed summary.
+
+## Check of the corrections
+
+As reported by Adham, the chat supervisor (Claude) checked commit `aa5a6b9` on 26 December 2026:
+
+- 275 of 275 tests passed.
+- The portable check passed on another Linux system with Python 3.13.18, without network.
+- The portable check also found a changed summary value, a deleted journal line and a missing receipt.
+
+**This is an AI check, not a human review.** Claude Code recorded it and did not see the output.
+
+**Wording fixed after this check.** Shortening report section 3.6 had removed some conditions. A comparison of sections 2 to 4 with commit `62a8921` led to these fixes, which nobody else has checked yet:
+
+| Section | Fix |
+|---|---|
+| 2.4 | The limit of two stations is again called the paper's limit |
+| 3.6, Equity-ILP | Judea & Samaria has no extra **regional** weight. Residents aged 65+ count 3 times in every district |
+| 3.6, Equity-ILP | The pattern differs between settings. 20 stations is one example |
+| 3.6, When is each method better | LEG was tested only as LEG-Verbal with α = 0.5 for the other settings. The other methods were tested there too |
+| 3.6, α | The guarantee of 0% to 53% is for the α values we tested |
+| 3.6, Feedback | "Our comparison" is not a fair test. "This" could mean the paper's |
+| 3.6, One real run | The quote is part of the model's feedback, not all of it |
+| 3.6, Running time | The ILP times depend on the setting, and both LEG times are averages |
+| 3.6, Tel Aviv, ties, limits | "Nearby districts", "advice score" and "variables" are named again |
 
 ## Data permission
 

@@ -78,7 +78,7 @@ PASS  Plans: 645 plans calculated again: sites, districts, coverage, advice scor
 ALL 12 CHECKS PASSED
 ```
 
-At the end it lists what it does not check, for example solving the ILPs again. If the raw run is missing, it prints `MISSING` and does not count as passed. We tested it with Python 3.12 on Ubuntu 24.04 under WSL and on Windows 11. It is written to work on macOS too, but we did not test that. On Windows, the command can be `py` instead of `python`. Numbers may differ by at most one billionth because of rounding.
+At the end it lists what it does not check, for example solving the ILPs again. If the raw run is missing, it prints `MISSING` and does not count as passed. It passed with Python 3.12 on Ubuntu 24.04 under WSL and on Windows 11, and with Python 3.13 on another Linux system. It is written to work on macOS too, but we did not test that. On Windows, the command can be `py` instead of `python`. Numbers may differ by at most one billionth because of rounding.
 
 ## Replay the saved experiments offline
 
