@@ -1,5 +1,7 @@
 # AGENTS.md — LEG-Israel project instructions
 
+**Short overview for people and AI tools:** [docs/HANDOFF.md](docs/HANDOFF.md)
+
 Applies to the repository and every coding/AI agent working on it. Both teammates remain responsible for correctness, understanding and academic integrity.
 
 ## 1. Mandatory context

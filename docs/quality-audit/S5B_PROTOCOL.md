@@ -193,6 +193,10 @@ python scripts/run_experiments.py --mode live --profile full --authorize-live \
 
 **Published results.** [`final/results/`](../../final/results/) comes from a replay after the figure change below. It holds tables, settings, figures and the map, without model replies. The run folder stays local and is not in the repository. The ZIP builder now takes the results from `final/results/` and refuses them if the numbers differ from the run or the figures come from another version of `src/visualization.py`. The ZIP itself would still include the run folder with the replies, as the README says.
 
+**Raw run archive.** The raw run stays outside GitHub. Adham keeps it as `leg-final-run.tar.gz`, SHA-256 `d044bbc8854fe7bf2a5d2db9e8d07a3dfdbc9f7463690af61d6f9e8a17ebfa1f`. On 26 December 2026 Claude Code confirmed this hash and found the extracted files identical to the local run folder. The submission ZIP also contains the run evidence.
+
+**Second separate check.** As reported by Adham, the chat supervisor (Claude) checked the raw run with its own code on 26 December 2026: 645 plans, 184 summary values, the log chain, seeds and reply digests all matched. This is an AI check, not a human one.
+
 **Figure change after the run.** Only `src/visualization.py` changed, which section 3 allows. Figures 1 and 2 use points with error bars on zoomed axes and say so. Figure 2C shows the guarantee from zero. Figure 3D adds alignment by radius. `figure_data.json` does not contain these values and `src/figure_data.py` is frozen, so the drawing code reads them from `experiment_summary.csv` of the same export and checks that the coverage values match. The code identity of the run is unchanged.
 
 **Second figure change, 26 December 2026.** Titles no longer say "Live Gemini", and the labels say "advice score" and "number of stations". The text is larger. `final/results/` was replaced by the export of a new replay. Its summary table, iteration table and `figure_data.json` are byte-identical to the first one.

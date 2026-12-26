@@ -1,5 +1,7 @@
 # LEG-Israel: Placing Emergency Medical Stations with Optimization and Expert Advice
 
+**New here?** Start with the [handoff](https://github.com/LeonP500/Software_Engineer_Project/blob/work/adham-quality-audit/docs/HANDOFF.md) in the project repository: results, decisions, open steps and how to check them.
+
 **Team:** Leon Pasternak and Adham Hamoudy
 
 **Course:** Software Engineering, Semester A, 2026–2027
